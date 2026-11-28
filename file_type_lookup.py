@@ -1,8 +1,15 @@
 """
 file_type_lookup.py
 
-Determines the "file_type" (e.g. input, output, product) using two tables
-in templates/:
+Determines the "file_type" using two tables in templates/. SDL accepts
+exactly these values (checked by import tests on 28.11.2026):
+
+    input            - shown in SDL as "Input"
+    output           - "Output"
+    product          - "Data product" (NOT "data_product": SDL rejects it)
+    input_parameter  - "Input parameter"
+
+Lookup order:
 
 1. file_type_path_map.json (path keywords): checked first. If a keyword
    (e.g. "output") starts one of the words of a folder name between the
