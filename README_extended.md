@@ -241,7 +241,10 @@ coverage:
 `file_format` and `file_type` are not hard-coded in the script: they are
 looked up per file in three shared JSON mapping tables in `templates/`
 (`--templates_dir`). The "extension" is the part of the file name after
-the last dot, lowercased (`u1.bin` → `bin`).
+the last dot, lowercased (`u1.bin` → `bin`, `mesh.puml.h5` → `h5`,
+`a.tar.gz` → `gz`). A file without a dot (`Makefile`, `job_32829263`)
+has **no** extension; it gets the file format `UNKNOWN` and the file type
+`output`.
 
 | Table                     | Maps                     | Example              |
 |---------------------------|--------------------------|----------------------|
@@ -281,9 +284,10 @@ never changed by the script.
 
 If an extension is missing from `file_format_map.json` or
 `file_type_map.json`, a fallback is used — the extension in capital
-letters for `file_format` (`zip` → `ZIP`), `output` for `file_type` —
-and **one** warning per table at the end of the run lists all such
-extensions with the number of files:
+letters for `file_format` (`zip` → `ZIP`; `UNKNOWN` for files without
+an extension), `output` for `file_type` — and **one** warning per table
+at the end of the run lists all such extensions with the number of files
+(files without an extension appear as `(no extension)`):
 
 ```
 WARNING: Extension(s) not in .../templates/file_format_map.json: .nc (1 file), .zip (3 files) - used fallback (file format = extension in capitals). Add them to the table by hand to set the right value.
@@ -392,12 +396,15 @@ writes the result to `metadata/sdl_exp_309_metadata.json`, and (because of
 - **Unknown file extensions get fallback values** and are listed in a
   warning at the end of the run — check the warnings after each run (see
   "Unknown extensions" above).
-- **The recursive file scan (`--path`) does not exclude hidden folders**
-  such as `.git`. Pointing `--path` at (or into) a git repository will
-  walk its `.git/` contents too and add files like `.git/hooks/*.sample`
-  as datasets (with "unknown extension" warnings). Known
-  limitation, not yet fixed — make sure `--path` points only at the
-  actual experiment data.
+- **Hidden and system files are skipped.** Every file or folder whose
+  name starts with `.` (e.g. `.git/`, `.DS_Store`, `.idea/`) — including
+  everything inside such a folder — and the system files `desktop.ini`,
+  `Thumbs.db` and `__pycache__/` are not added to the metadata. The run
+  lists the skipped names once (`Skipped hidden/system files and
+  folders: ...`). Symbolic links to files are kept, since they usually
+  point to real data (e.g. a shared mesh).
+- **The output file itself is never listed as a dataset**, even if
+  `--output_dir` points into the experiment folder.
 - **Nesting:** only direct top-level folders of the experiment directory
   become `simulation` entries; deeper nested folders are treated purely as
   structural grouping and do not get their own simulation object.

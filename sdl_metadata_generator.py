@@ -183,12 +183,24 @@ def report_unknown_extensions(unknown_extensions: Counter, map_file: str, fallba
     if not unknown_extensions:
         return
     listing = ", ".join(
-        f".{ext} ({count} file{'s' if count > 1 else ''})" for ext, count in sorted(unknown_extensions.items())
+        f"{'.' + ext if ext else '(no extension)'} ({count} file{'s' if count > 1 else ''})"
+        for ext, count in sorted(unknown_extensions.items())
     )
     logger.warning(
         f"Extension(s) not in {map_file}: {listing} - used fallback ({fallback}). "
         f"Add them to the table by hand to set the right value."
     )
+
+
+# hidden files/folders (name starting with ".", e.g. .git, .DS_Store, .idea)
+# and these system files are never part of the experiment data
+EXCLUDED_NAMES = {"desktop.ini", "thumbs.db", "__pycache__"}
+
+
+# True if a file/folder (path relative to the experiment folder) or one of
+# its parent folders is hidden or a system file
+def is_excluded(relative_path: Path) -> bool:
+    return any(part.startswith(".") or part.lower() in EXCLUDED_NAMES for part in relative_path.parts)
 
 
 def parse_args():
@@ -339,7 +351,24 @@ def main():
     simulations = []
     datasets = []
 
-    all_items = sorted(input_path.rglob('*'))
+    # all files and folders of the experiment, without hidden/system entries
+    # and without the output file itself (in case --output_dir points into
+    # the experiment folder)
+    output_file_abs = Path(os.path.abspath(output_file))
+    all_items = []
+    skipped_names = set()
+    for item in sorted(input_path.rglob('*')):
+        relative_path = item.relative_to(input_path)
+        if is_excluded(relative_path):
+            # report the hidden entry itself (e.g. ".git"), not everything inside it
+            if is_excluded(Path(item.name)):
+                skipped_names.add(item.name)
+            continue
+        if item == output_file_abs:
+            continue
+        all_items.append(item)
+    if skipped_names:
+        logger.info(f"Skipped hidden/system files and folders: {', '.join(sorted(skipped_names))}")
 
     # Phase 1: collect all dataset paths up front and group them by their
     # top-level folder, so we can fill in "datasetPaths" for each simulation
@@ -347,8 +376,6 @@ def main():
     # simulation if datasetPaths is left empty).
     dataset_paths_by_top_level = {}
     for item in all_items:
-        if item.name == output_filename:
-            continue
         if readme_path is not None and item == readme_path and not include_readme_as_dataset:
             continue
         if item.is_file():
@@ -361,10 +388,6 @@ def main():
     # Phase 2: generate simulations and datasets as before, now with the
     # datasetPaths list filled in for each simulation entry.
     for item in all_items:
-        # skip the output file
-        if item.name == output_filename:
-            continue
-
         # skip the README file itself if the user chose not to include it
         # as a dataset entry (it was only used to supply metadata/descriptions)
         if readme_path is not None and item == readme_path and not include_readme_as_dataset:
@@ -458,7 +481,7 @@ def main():
         logger.warning(f"coverage.target '{coverage_target}' was not found among the generated "f"datasets - no coverage was attached to any dataset")
 
 
-    report_unknown_extensions(unknown_format_extensions, format_map_file, "file format = extension in capitals")
+    report_unknown_extensions(unknown_format_extensions, format_map_file, "file format = extension in capitals, UNKNOWN without extension")
     report_unknown_extensions(unknown_type_extensions, type_map_file, "file type = output")
 
     # build the complete metadata and write it as JSON
