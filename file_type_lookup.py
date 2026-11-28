@@ -1,102 +1,59 @@
 """
 file_type_lookup.py
 
-Determines the "file_type" (e.g. input, output, data_product) using two
-persistent dictionaries (JSON files):
+Determines the "file_type" (e.g. input, output, product) using two tables
+in templates/:
 
-1. Path-keyword dictionary: checked first. If a keyword (e.g. "output")
-   starts one of the words of a folder name between the experiment folder
-   and the file, the corresponding file_type is used directly
-   (e.g. "J1/output_scen4/..." -> "output").
-2. Extension dictionary: used as a fallback if no path keyword matched.
+1. file_type_path_map.json (path keywords): checked first. If a keyword
+   (e.g. "output") starts one of the words of a folder name between the
+   experiment folder and the file, the corresponding file_type is used
+   directly (e.g. "J1/output_scen4/..." -> "output").
+2. file_type_map.json (extensions): used if no path keyword matched.
 
 Exception: an extension entry can be marked with "override_path": true -
-in that case, the extension's file_type always wins, even if a path
-keyword would otherwise have matched. Useful when a specific file type
-(e.g. .csv -> data_product) must never be reclassified just because it
-happens to sit in a folder named "output" or "input".
+then the extension's file_type always wins, even over a path keyword.
+Useful when a file type (e.g. .csv -> product) must never be reclassified
+just because it sits in a folder named "output" or "input".
 
-If neither the path nor the extension yields a match, the user is asked
-interactively whether to add the extension to the extension dictionary -
-if confirmed, the entry is saved immediately and becomes known
-automatically from then on (including future runs).
+The tables are only read, never written: new entries are added by hand
+and committed. A file that matches neither table gets the fallback
+"output", and its extension is counted, so that the caller can report all
+unknown extensions once at the end. The run never stops to ask questions
+- also not in a batch job without a terminal.
 """
 
 import json
 import logging
 import re
+from collections import Counter
 from pathlib import Path
 
 DEFAULT_MAP_FILE = "file_type_map.json"
 DEFAULT_PATH_MAP_FILE = "file_type_path_map.json"
+
+# file_type for files that match neither table
+FALLBACK_TYPE = "output"
 
 # folder names are split into words at "/", "_", "-", "." and spaces
 FOLDER_WORD_PATTERN = re.compile(r"[/_.\s-]+")
 
 logger = logging.getLogger(__name__)
 
-# Initial seed values for the extension-based dictionary, used only to
-# create the file if it doesn't exist yet. Can be extended at any time,
-# either manually or interactively (see get_file_type below).
-#
-# Two accepted forms per entry:
-#   "ext": "type"                                  (short form)
-#   "ext": {"type": "type", "override_path": true}  (long form - always
-#                                                     wins over a path match)
-DEFAULT_TYPE_MAP = {
-    "par": "input",
-    "yaml": "input",
-    "csv": "data_product",
-    "xdmf": "output",
-}
 
-# Initial seed values for the path-keyword dictionary. Checked BEFORE the
-# extension dictionary: if any of these keys appears anywhere in the file's
-# path, the corresponding file_type is used directly. Can be extended at
-# any time by editing the JSON file manually.
-DEFAULT_PATH_TYPE_MAP = {
-    "output": "output",
-    "input": "input",
-}
-
-
-def load_type_map(map_file: str = DEFAULT_MAP_FILE) -> dict:
+def _load_table(map_file: str, description: str) -> dict:
     path = Path(map_file)
     if not path.exists():
-        # On the very first call: create the file with the initial seed
-        # values, so the dictionary lives exclusively in the JSON file
-        # from now on (not just in memory for this run).
-        initial_map = dict(DEFAULT_TYPE_MAP)
-        save_type_map(initial_map, map_file)
-        return initial_map
+        raise FileNotFoundError(f"{description} table not found: {path}")
     with open(path, "r", encoding="utf-8") as f:
         return json.load(f)
 
 
-def save_type_map(type_map: dict, map_file: str = DEFAULT_MAP_FILE) -> None:
-    path = Path(map_file)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(type_map, f, indent=4, sort_keys=True)
-        f.write("\n")
+def load_type_map(map_file: str) -> dict:
+    return _load_table(map_file, "File type")
 
 
-def load_path_type_map(map_file: str = DEFAULT_PATH_MAP_FILE) -> dict:
-    path = Path(map_file)
-    if not path.exists():
-        initial_map = dict(DEFAULT_PATH_TYPE_MAP)
-        save_path_type_map(initial_map, map_file)
-        return initial_map
-    with open(path, "r", encoding="utf-8") as f:
-        return json.load(f)
-
-
-def save_path_type_map(path_type_map: dict, map_file: str = DEFAULT_PATH_MAP_FILE) -> None:
-    path = Path(map_file)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(path_type_map, f, indent=4, sort_keys=True)
-        f.write("\n")
+def load_path_type_map(map_file: str) -> dict:
+    return _load_table(map_file, "File type path keyword")
 
 
 def _normalize_type_entry(entry) -> tuple[str, bool]:
@@ -139,46 +96,29 @@ def get_file_type_by_path(item_path: str, path_type_map: dict) -> str | None:
 
 def get_file_type(
     file_name: str,
-    item_path: str | None = None,
-    map_file: str = DEFAULT_MAP_FILE,
-    type_map: dict | None = None,
-    path_map_file: str = DEFAULT_PATH_MAP_FILE,
-    path_type_map: dict | None = None,
+    item_path: str,
+    type_map: dict,
+    path_type_map: dict,
+    unknown_extensions: Counter | None = None,
 ) -> str:
     """
     Returns the file_type for a file, checked in this order:
 
-    0. Extension dictionary, but ONLY if that extension is marked with
+    0. file_type_map, but ONLY if that extension is marked with
        "override_path": true - in that case it wins immediately, even
        over a matching path keyword.
-    1. Path keywords (if item_path is given): e.g. "output" at the start
-       of a word in the file's folder path inside the experiment -> "output"
-       (see get_file_type_by_path for what item_path must contain).
-       No interactive prompt if nothing matches here, since most
-       paths simply won't contain any of the configured keywords.
-    2. Extension dictionary (normal, non-override case): e.g. ".par" -> "input".
-       If the extension is not found at all, the user is asked
-       interactively (via console) whether to add it; if confirmed, it is
-       saved immediately to map_file.
-
-    type_map / path_type_map can optionally be passed in to handle
-    multiple calls within a single session without repeatedly reloading
-    the files - newly added entries then immediately apply to subsequent
-    files within the same run.
+    1. Path keywords: e.g. "output" at the start of a word in the file's
+       folder path inside the experiment -> "output" (see
+       get_file_type_by_path for what item_path must contain).
+    2. file_type_map (normal, non-override case): e.g. ".par" -> "input".
+    3. Fallback FALLBACK_TYPE ("output"); the extension is counted in
+       unknown_extensions (if given).
     """
-    owns_type_map = type_map is None
-    if owns_type_map:
-        type_map = load_type_map(map_file)
-
-    if path_type_map is None:
-        path_type_map = load_path_type_map(path_map_file)
-
     extension = file_name.split(".")[-1].lower()
 
     # 0. Extension override - checked first, on purpose, before the path.
     # Logged at debug level (--debug) so it's traceable which rule
-    # decided the file_type (helpful when several people maintain the
-    # same shared file_type_map.json).
+    # decided the file_type.
     if extension in type_map:
         ext_value, ext_override = _normalize_type_entry(type_map[extension])
         if ext_override:
@@ -186,28 +126,16 @@ def get_file_type(
             return ext_value
 
     # 1. Path keywords
-    if item_path is not None:
-        path_match = get_file_type_by_path(item_path, path_type_map)
-        if path_match is not None:
-            return path_match
+    path_match = get_file_type_by_path(item_path, path_type_map)
+    if path_match is not None:
+        return path_match
 
-    # 2. Extension dictionary (normal case, already loaded above)
+    # 2. Extension table (normal case)
     if extension in type_map:
         ext_value, _ = _normalize_type_entry(type_map[extension])
         return ext_value
 
-    # Not found anywhere -> ask interactively
-    logger.warning(f"Unknown file extension: '.{extension}' (file: {file_name})")
-    answer = input(f"Add '.{extension}' to the file_type dictionary? [y/n]: ").strip().lower()
-
-    if answer in ("y", "yes", "j", "ja"):
-        value = input(f"Which file_type should be set for '.{extension}'? (e.g. input, output, data_product): ").strip()
-        type_map[extension] = value
-        save_type_map(type_map, map_file)
-        logger.info(f"'.{extension}' -> '{value}' has been saved to {map_file}")
-        return value
-
-    # Declined: one-off fallback without saving
-    fallback = "output"
-    logger.warning(f"Not saved. Using one-off fallback: '{fallback}'")
-    return fallback
+    # 3. Not found anywhere -> fallback, reported by the caller
+    if unknown_extensions is not None:
+        unknown_extensions[extension] += 1
+    return FALLBACK_TYPE
