@@ -273,32 +273,30 @@ the last dot, lowercased (`u1.bin` → `bin`).
    overlapping keywords.
 3. `file_type_map.json`, short form (`"par": "input"`).
 
-### The tables learn new extensions
+### Unknown extensions
+
+The script never stops to ask questions, so it also runs in batch jobs
+(e.g. SLURM) without a terminal. The three tables are only **read**,
+never changed by the script.
 
 If an extension is missing from `file_format_map.json` or
-`file_type_map.json`, the script stops and asks:
+`file_type_map.json`, a fallback is used — the extension in capital
+letters for `file_format` (`zip` → `ZIP`), `output` for `file_type` —
+and **one** warning per table at the end of the run lists all such
+extensions with the number of files:
 
 ```
-Add '.ext' to the file_format dictionary? [y/n]:
-Which file_format should be set for '.ext'? (e.g. PAR):
+WARNING: Extension(s) not in .../templates/file_format_map.json: .nc (1 file), .zip (3 files) - used fallback (file format = extension in capitals). Add them to the table by hand to set the right value.
 ```
 
-Answering `y` saves the new entry to the JSON **immediately**, so it
-applies to the rest of the run and to all future runs (and, since the
-tables are shared, to every experiment). Answering anything else uses a
-one-off fallback without saving: the uppercased extension for
-`file_format`, `output` for `file_type`. To avoid the prompts — e.g. for
-unattended or timed runs — add new extensions to the JSON files
-beforehand. `file_type_path_map.json` never prompts; edit it manually.
+To set proper values, add the extensions to the JSON files by hand,
+commit the change and run the script again.
 
-### Seed values if a table is missing
+### Missing tables
 
-If one of the three JSON files does not exist, it is recreated from small
-seed dictionaries in the code (`DEFAULT_FORMAT_MAP`,
-`DEFAULT_TYPE_MAP`, `DEFAULT_PATH_TYPE_MAP`). These seeds are only a
-starting point and **differ from the current tables** (e.g. `par` → `PAR`
-instead of `YAML`, `csv` → `data_product` instead of `product`), so keep
-the JSON files in `templates/` rather than relying on them.
+All three JSON files must exist in `templates/` (or `--templates_dir`).
+If one is missing, the script stops with an error
+(`File type table not found: ...`) instead of creating a replacement.
 
 ## Running the script
 
@@ -324,17 +322,14 @@ The file is written to `metadata/<output_filename>` next to the script
 `--output_dir`. The directory is created automatically if it doesn't
 exist.
 
-If the resulting output file already exists, the script asks:
+If the output file already exists, the script stops with an error and
+writes nothing:
 
 ```
-Output file already exists: <path>
-Overwrite? [y/n]:
+FileExistsError: Output file already exists: <path> - use --force to overwrite it
 ```
 
-Answering anything other than `y`/`yes`/`j`/`ja` aborts the run without
-writing anything. This means the script is **not safe to run fully
-unattended** (e.g. in CI) once an output file already exists, unless the
-answer is piped in.
+Add `--force` to overwrite it.
 
 ### Logging and `--debug`
 
@@ -356,6 +351,7 @@ The script uses Python's `logging` module instead of plain `print()`.
 | `--path`            | —                            | **Yes**                  | Path to the experiment's data directory, e.g. `../sdl_data/sdl_exp_309`. Relative paths, `.` and a trailing slash are fine. The last path segment is used as the experiment name (`exp_id`). Without `--path` the script stops with an error. |
 | `--output_file`     | `<exp_id>_metadata.json`     | No                        | Name of the generated output file. |
 | `--output_dir`      | `metadata/` next to the script | No                      | Directory the output file is written to. |
+| `--force`           | off                           | No                        | Overwrite the output file if it already exists. |
 | `--debug`           | off                           | No                        | Enables verbose (`DEBUG`-level) logging and a log file under `logs/` next to the script. |
 | `--templates_dir`   | `templates/` next to the script | No — **admin/advanced option**, not needed for normal use | Path to the templates directory (holds `authors.json` and the shared maps). Only relevant if that directory is moved or renamed. |
 
@@ -385,24 +381,21 @@ writes the result to `metadata/sdl_exp_309_metadata.json`, and (because of
   read anymore.
 - **The README is always included as a dataset entry** in the generated
   metadata file — there's no prompt or way to exclude it.
-- **Overwrite prompt:** if the output file already exists, the script
-  asks interactively whether to overwrite it (see "Output file" above).
+- **Existing output file:** the script stops unless `--force` is given
+  (see "Output file" above).
 - **An error never destroys an existing output file.** The metadata is
   first written to `<output file>.tmp` and only then replaces the real
   file, so a failed run leaves the previous output untouched.
 - **File classification is extension/path-based**, driven entirely by the
   shared JSON maps in `templates/`. Add new extensions/paths there rather
   than editing `sdl_metadata_generator.py`.
-- **Unknown file extensions still trigger an interactive prompt**
-  (`Add '.ext' to the file_format/file_type dictionary? [y/n]`), asking
-  whether to permanently add the extension to the relevant map in
-  `templates/`. This is independent of `--debug` and can make the script
-  hang waiting for input if run unattended against data containing
-  unfamiliar extensions (see "File format / file type lookup" above).
+- **Unknown file extensions get fallback values** and are listed in a
+  warning at the end of the run — check the warnings after each run (see
+  "Unknown extensions" above).
 - **The recursive file scan (`--path`) does not exclude hidden folders**
   such as `.git`. Pointing `--path` at (or into) a git repository will
-  walk its `.git/` contents too, likely triggering many of the "unknown
-  extension" prompts above for files like `.git/hooks/*.sample`. Known
+  walk its `.git/` contents too and add files like `.git/hooks/*.sample`
+  as datasets (with "unknown extension" warnings). Known
   limitation, not yet fixed — make sure `--path` points only at the
   actual experiment data.
 - **Nesting:** only direct top-level folders of the experiment directory

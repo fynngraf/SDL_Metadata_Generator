@@ -2,6 +2,7 @@ import argparse
 import json
 import logging
 import os
+from collections import Counter
 #import numpy as np
 from pathlib import Path
 from file_format_lookup import get_file_format, load_format_map, DEFAULT_MAP_FILE as DEFAULT_FORMAT_MAP_FILE
@@ -177,6 +178,19 @@ def write_output(experiment: dict, output_file: Path) -> None:
     tmp_file.replace(output_file)
 
 
+# one warning per table listing all extensions that were missing from it
+def report_unknown_extensions(unknown_extensions: Counter, map_file: str, fallback: str) -> None:
+    if not unknown_extensions:
+        return
+    listing = ", ".join(
+        f".{ext} ({count} file{'s' if count > 1 else ''})" for ext, count in sorted(unknown_extensions.items())
+    )
+    logger.warning(
+        f"Extension(s) not in {map_file}: {listing} - used fallback ({fallback}). "
+        f"Add them to the table by hand to set the right value."
+    )
+
+
 def parse_args():
     parser = argparse.ArgumentParser(
         description="Generate metadata.json for experiments"
@@ -201,6 +215,11 @@ def parse_args():
         "--templates_dir",
         default=str(SCRIPT_DIR / "templates"),
         help="Path to the templates directory (default: templates/ next to this script)"
+    )
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Overwrite the output file if it already exists"
     )
     parser.add_argument(
         "--debug",
@@ -237,11 +256,8 @@ def main():
     if not input_path.is_dir():
         raise FileNotFoundError(f"Input path is not an existing directory: {input_path}")
 
-    if output_file.exists():
-        answer = input(f"\nOutput file already exists: {output_file}\nOverwrite? [y/n]: ").strip().lower()
-        if answer not in ["y", "yes", "j", "ja"]:
-            logger.warning("Aborted - output file already exists and overwrite was declined")
-            return
+    if output_file.exists() and not args.force:
+        raise FileExistsError(f"Output file already exists: {output_file} - use --force to overwrite it")
 
     # The README.md (in the raw experiment data directory, i.e. input_path)
     # is now the single source for both the experiment's metadata (name,
@@ -300,24 +316,24 @@ def main():
     # concerned.
     include_readme_as_dataset = True
 
-    # Load the file_format dictionary once (stored centrally in templates_dir,
-    # shared across all experiments, similar to authors.json). It is passed
-    # around as a live dict reference so that newly added entries take effect
-    # immediately for subsequent files in this run, without needing to reload
-    # the file from disk in between.
+    # Load the shared lookup tables once (stored centrally in templates_dir,
+    # like authors.json). They are only read here, never written - new
+    # extensions are added to the JSON files by hand.
     format_map_file = str(Path(args.templates_dir) / DEFAULT_FORMAT_MAP_FILE)
     format_map = load_format_map(format_map_file)
 
-    # Same idea for the file_type dictionary (input/output/data_product/...
-    # based on file extension), loaded once and shared across the whole run.
+    # file_type by extension (input/output/product/...)
     type_map_file = str(Path(args.templates_dir) / DEFAULT_TYPE_MAP_FILE)
     type_map = load_type_map(type_map_file)
 
-    # Path-keyword dictionary for file_type (e.g. "output" anywhere in the
-    # path -> "output"), checked before falling back to the extension
-    # dictionary above.
+    # file_type by path keyword (e.g. "output" in a folder name -> "output"),
+    # checked before the extension table above
     type_path_map_file = str(Path(args.templates_dir) / DEFAULT_TYPE_PATH_MAP_FILE)
     type_path_map = load_path_type_map(type_path_map_file)
+
+    # extensions missing from the tables, reported once at the end
+    unknown_format_extensions = Counter()
+    unknown_type_extensions = Counter()
 
     # collect simulation and dataset entries as plain dicts
     simulations = []
@@ -398,15 +414,14 @@ def main():
             # itself, or Mesh files if Mesh has no further nesting).
             top_level_name = rel_item_parts[0] if len(rel_item_parts) > 1 else None
 
-            file_format = get_file_format(file_name, map_file=format_map_file, format_map=format_map)
+            file_format = get_file_format(file_name, format_map, unknown_format_extensions)
             file_type = get_file_type(
                 file_name,
                 # folder path inside the experiment only, e.g. "J1/output"
                 item_path=item.parent.relative_to(input_path).as_posix(),
-                map_file=type_map_file,
                 type_map=type_map,
-                path_map_file=type_path_map_file,
                 path_type_map=type_path_map,
+                unknown_extensions=unknown_type_extensions,
             )
 
             # Description sourced from the README's embedded yaml block
@@ -442,6 +457,9 @@ def main():
     elif coverage is not None and not coverage_applied:
         logger.warning(f"coverage.target '{coverage_target}' was not found among the generated "f"datasets - no coverage was attached to any dataset")
 
+
+    report_unknown_extensions(unknown_format_extensions, format_map_file, "file format = extension in capitals")
+    report_unknown_extensions(unknown_type_extensions, type_map_file, "file type = output")
 
     # build the complete metadata and write it as JSON
     experiment = build_experiment(meta, authors, simulations, datasets)

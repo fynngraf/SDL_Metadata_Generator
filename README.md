@@ -47,8 +47,9 @@ user@system:~/SDL_Metadata_Generator$ python sdl_metadata_generator.py --path=..
 - `--debug` (optional flag): verbose logging + log file in `logs/` — see `README_extended.md`.
 
 Output is written to `metadata/<output filename>` next to the script (or
-`--output_dir`). If it already exists, you'll be asked whether to
-overwrite it — answering no aborts the run.
+`--output_dir`). If it already exists, the script stops — add `--force`
+to overwrite it. The script never asks questions; unknown file extensions
+get fallback values and are listed in a warning at the end.
 
 ## Use the result in SDL
 
