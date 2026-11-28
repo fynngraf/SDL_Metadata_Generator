@@ -446,10 +446,12 @@ python tests/check_golden.py
 
 The fixtures contain the real folder structure of an experiment with
 **empty** files plus its real `README.md` — the generator reads only file
-names, not their content. The references were generated with commit
-`5245240` and intentionally keep its known quirks (e.g. `par` -> `YAML`).
-When a change is **meant** to alter the output, regenerate the affected
-reference and say why in the commit message.
+names, not their content. The references describe the intended output.
+They were first generated with commit `5245240` and are only updated
+when a change is **meant** to alter the output (e.g. `par` -> `PAR`).
+To update them: run `check_golden.py`, check that every listed
+difference is intended, copy `metadata/_check_<name>.json` over
+`tests/expected/<name>.json`, and say why in the commit message.
 
 ## Using the generated metadata file in SDL
 
