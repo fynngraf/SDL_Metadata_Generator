@@ -204,7 +204,8 @@ def get_dataset_description(
     4. descriptions["folders_fallback"][folder_name]
     5. generic fallback: "Description of <file_name>"
     """
-    extension = "." + file_name.split(".")[-1].lower()
+    # e.g. ".par"; "" for a file without a dot (matches no "extensions" entry)
+    extension = Path(file_name).suffix.lower()
 
     if extension in descriptions["extensions"]:
         ext_desc, is_priority = _normalize_extension_entry(descriptions["extensions"][extension])

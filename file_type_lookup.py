@@ -112,9 +112,10 @@ def get_file_type(
        get_file_type_by_path for what item_path must contain).
     2. file_type_map (normal, non-override case): e.g. ".par" -> "input".
     3. Fallback FALLBACK_TYPE ("output"); the extension is counted in
-       unknown_extensions (if given).
+       unknown_extensions (if given; "" = no extension).
     """
-    extension = file_name.split(".")[-1].lower()
+    # the part after the last dot; "" for a file without a dot
+    extension = Path(file_name).suffix.lower().lstrip(".")
 
     # 0. Extension override - checked first, on purpose, before the path.
     # Logged at debug level (--debug) so it's traceable which rule
