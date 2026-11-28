@@ -43,7 +43,7 @@ def find_differences(expected, actual, path="$"):
 
 def run_generator(fixture: Path, output_name: str) -> subprocess.CompletedProcess:
     """Run the generator like the reference run did: same relative --path,
-    UTF-8 mode, and 'n' as answer to every interactive question."""
+    UTF-8 mode, no input (the generator never asks questions)."""
     env = dict(os.environ, PYTHONUTF8="1")
     return subprocess.run(
         [sys.executable, "sdl_metadata_generator.py",
@@ -51,7 +51,7 @@ def run_generator(fixture: Path, output_name: str) -> subprocess.CompletedProces
          "--output_file", output_name],
         cwd=REPO_ROOT,
         env=env,
-        input="n\n" * 1000,
+        stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,
         encoding="utf-8",

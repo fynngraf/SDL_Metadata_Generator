@@ -23,7 +23,7 @@ For one experiment directory, the generator:
    - Top-level folders become **simulation** entries.
    - Every file becomes a **dataset** entry.
 4. Looks up `file_format` (e.g. `YAML`, `TXT`, ...) and `file_type`
-   (input / output / data product / ...) for each file via
+   (input / output / product / input_parameter) for each file via
    `templates/file_format_map.json`, `templates/file_type_map.json` and
    `templates/file_type_path_map.json`.
 5. Assigns descriptions to simulations/datasets from the `folders`,
@@ -38,8 +38,10 @@ For one experiment directory, the generator:
 
 ## Requirements
 
-- Python 3.10+ (the codebase uses `str | None` style type hints)
-- Packages: `pyyaml`
+- Python 3.10+ (the codebase uses `str | None` style type hints; the
+  script checks the version at start and stops with a clear message on
+  older versions)
+- Packages: `pyyaml` 6.0 or newer
 
 ```bash
 pip install -r requirements.txt
@@ -268,7 +270,19 @@ has **no** extension; it gets the file format `UNKNOWN` and the file type
 
 **`file_format`** comes from `file_format_map.json` only.
 
-**`file_type`** is resolved in this order:
+**`file_type`** must be one of the four values SDL accepts (checked by
+import tests on 28.11.2026):
+
+| Value in the tables / metadata | Shown in SDL as   |
+|--------------------------------|-------------------|
+| `input`                        | Input             |
+| `output`                       | Output            |
+| `product`                      | Data product      |
+| `input_parameter`              | Input parameter   |
+
+Note: the data product type is `product` — SDL **rejects** `data_product`.
+
+It is resolved in this order:
 
 1. `file_type_map.json`, **if** the extension is written in the long form
    with `override_path` — it then wins over any path keyword:
@@ -312,9 +326,10 @@ commit the change and run the script again.
 
 ### Missing tables
 
-All three JSON files must exist in `templates/` (or `--templates_dir`).
-If one is missing, the script stops with an error
-(`File type table not found: ...`) instead of creating a replacement.
+`authors.json` and the three JSON tables must exist in `templates/` (or
+`--templates_dir`). If one is missing, the script stops with an error
+(`File type table not found: ...`, `Authors table not found: ...`)
+instead of creating a replacement.
 
 ## Running the script
 
@@ -390,6 +405,12 @@ writes the result to `metadata/sdl_exp_309_metadata.json`, and (because of
 
 ## Things to watch out for
 
+- **Errors are shown as one line.** A problem caused by the input — a
+  missing README or table, an unknown author ID, invalid coverage, an
+  existing output file without `--force` — stops the run with
+  `ERROR: <what is wrong>` and exit code 1, without a Python traceback.
+  Add `--debug` to see the full traceback as well. Any other error (a
+  bug in the script) always shows the traceback.
 - **README.md is required.** If no `README.md` is found in the
   experiment's data directory, or it has no embedded ` ```yaml ``` `
   block, or that block is missing a required field (or has an empty

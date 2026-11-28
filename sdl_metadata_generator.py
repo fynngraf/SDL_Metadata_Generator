@@ -1,9 +1,15 @@
+import sys
+
+# checked before anything else: the code uses Python 3.10 features
+# (e.g. "str | None" type hints) that fail with an unclear error on older versions
+if sys.version_info < (3, 10):
+    sys.exit(f"ERROR: Python 3.10 or newer is required, this is Python {sys.version.split()[0]}")
+
 import argparse
 import json
 import logging
 import os
 from collections import Counter
-#import numpy as np
 from pathlib import Path
 from file_format_lookup import get_file_format, load_format_map, DEFAULT_MAP_FILE as DEFAULT_FORMAT_MAP_FILE
 from file_type_lookup import (
@@ -39,8 +45,7 @@ def load_authors(templates_dir: str) -> dict:
     authors_file = Path(templates_dir) / "authors.json"
 
     if not authors_file.exists():
-        logger.warning(f"Authors file does not exist: {authors_file}")
-        return {}
+        raise FileNotFoundError(f"Authors table not found: {authors_file}")
 
     with open(authors_file, "r", encoding="utf-8") as f:
         return json.load(f)
@@ -323,11 +328,6 @@ def main():
     logger.debug(f'authors : {authors}')
 
 
-    # The README is always included as a dataset entry - every experiment
-    # is expected to have one, and it's part of the data as far as SDL is
-    # concerned.
-    include_readme_as_dataset = True
-
     # Load the shared lookup tables once (stored centrally in templates_dir,
     # like authors.json). They are only read here, never written - new
     # extensions are added to the JSON files by hand.
@@ -383,8 +383,6 @@ def main():
     # simulation if datasetPaths is left empty).
     dataset_paths_by_top_level = {}
     for item in all_items:
-        if readme_path is not None and item == readme_path and not include_readme_as_dataset:
-            continue
         if item.is_file():
             rel_item_parts = item.relative_to(input_path).parts
             top_level_name = rel_item_parts[0] if len(rel_item_parts) > 1 else None
@@ -394,12 +392,9 @@ def main():
 
     # Phase 2: generate simulations and datasets as before, now with the
     # datasetPaths list filled in for each simulation entry.
+    # The README is included as a dataset entry like every other file -
+    # it is part of the experiment's data as far as SDL is concerned.
     for item in all_items:
-        # skip the README file itself if the user chose not to include it
-        # as a dataset entry (it was only used to supply metadata/descriptions)
-        if readme_path is not None and item == readme_path and not include_readme_as_dataset:
-            continue
-
         if item.is_dir():
             # Only the TOP-LEVEL folders (direct children of input_path, e.g.
             # J1-J5, Mesh) are created as standalone "simulation" objects.
@@ -458,8 +453,6 @@ def main():
             # (see readme_description_lookup.py).
             description = get_dataset_description(readme_descriptions, file_name, prefix, top_level_name)
 
-            #  TODO: More elaborate descriptions and input|output|data product|etc
-
             dataset_coverage = None
             if per_dataset_coverage is not None:
                 entry_coverage = per_dataset_coverage.get(dataset_path)
@@ -493,5 +486,16 @@ def main():
     logger.info(f"finished, metadata written to: {output_file}")
 
 
+# errors caused by the input (README, tables, paths, existing output) are
+# shown as one readable line; with --debug the full Python traceback is
+# shown as well, and any other error (a bug) always shows it
+USER_ERRORS = (ValueError, FileNotFoundError, FileExistsError)
+
 if __name__ == '__main__':
-    main()
+    try:
+        main()
+    except USER_ERRORS as error:
+        if "--debug" in sys.argv:
+            raise
+        print(f"ERROR: {error}", file=sys.stderr)
+        sys.exit(1)

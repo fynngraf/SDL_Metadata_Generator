@@ -7,6 +7,12 @@ temporalCoverage format expected by SDL's dataset API (pysdl
 src/models.py to_dict()) - NOT the export/GeometryCollection format,
 which SDL rejects when submitted ("must NOT have additional properties").
 
+Geometry format confirmed by an SDL import test on 28.11.2026: the polygon
+must be a FLAT list of [lon, lat] points, [[lon, lat], ...]. The
+GeoJSON-style extra level [[[lon, lat], ...]] is rejected
+("coordinates/0/0 must be number"). An empty geometry {"coordinates": []}
+(only a centroid given) is accepted.
+
 Two forms are supported:
 
 1. Single shared coverage block (the default), attached to one dataset or

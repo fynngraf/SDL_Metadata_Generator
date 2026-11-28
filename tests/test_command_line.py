@@ -3,6 +3,7 @@ End-to-end tests: the generator is run as a command, like a user (or a
 SLURM job) would run it. Review steps 1, 2, 4 and 5.
 """
 import json
+import shutil
 
 from conftest import REPO_ROOT, replace_readme_coverage, replace_readme_line, run_generator
 
@@ -132,3 +133,28 @@ def test_tables_are_not_changed_by_a_run(experiment, tmp_path):
     (experiment / "new.weird").touch()
     assert run_generator("--path", experiment, "--output_dir", tmp_path / "out").returncode == 0
     assert {t.name: t.read_bytes() for t in tables} == before
+
+
+def test_user_error_is_one_line_without_traceback(experiment, tmp_path):
+    # review D: errors caused by the input are shown as "ERROR: ..." with exit code 1
+    replace_readme_line(experiment / "README.md", "author:", 'author: ["99"]')
+    result = run_generator("--path", experiment, "--output_dir", tmp_path / "out")
+    assert result.returncode == 1
+    assert "ERROR: Author ID(s) not found in authors.json: 99" in result.stderr
+    assert "Traceback" not in result.stderr
+
+
+def test_debug_shows_traceback_for_user_error(experiment, tmp_path):
+    replace_readme_line(experiment / "README.md", "author:", 'author: ["99"]')
+    result = run_generator("--path", experiment, "--output_dir", tmp_path / "out", "--debug")
+    assert result.returncode != 0
+    assert "Traceback" in result.stderr
+
+
+def test_missing_authors_table_stops_the_run(experiment, tmp_path):
+    templates = tmp_path / "templates"
+    shutil.copytree(REPO_ROOT / "templates", templates)
+    (templates / "authors.json").unlink()
+    result = run_generator("--path", experiment, "--output_dir", tmp_path / "out", "--templates_dir", templates)
+    assert result.returncode == 1
+    assert "ERROR: Authors table not found" in result.stderr
