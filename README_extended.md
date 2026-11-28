@@ -201,7 +201,7 @@ The optional `coverage` section adds `spatialCoverage` and/or
 datasets, not on the experiment or the version. Two forms exist:
 
 **Form 1 — one shared coverage**, attached to all datasets (default) or
-to the datasets with one specific file name:
+to one dataset chosen with `target`:
 
 ```yaml
 coverage:
@@ -209,7 +209,7 @@ coverage:
   spatial:
     centroid: {lat: 3.3, lon: 95.9}
     polygon: "POLYGON((92.0 2.0, 98.0 2.0, 98.0 10.0, 92.0 10.0, 92.0 2.0))"  # optional
-  target: all   # optional; or a file name, e.g. README.md
+  target: all   # optional; or a dataset path / unique file name, e.g. README.md
 ```
 
 **Form 2 — coverage per dataset**, keyed by the exact dataset path as it
@@ -226,15 +226,27 @@ coverage:
 
 - The form is detected automatically: if `coverage` has `temporal`,
   `spatial` or `target` as a direct key, it is form 1, otherwise form 2.
-  A typo such as `spatail:` therefore silently switches to form 2.
-- `temporal` and `spatial` are each optional. Dates are ISO dates
-  (`YYYY-MM-DD`); for a full timestamp only the date part is kept.
+- **All keys are checked.** A misspelled key (`spatail:`, `ende:`,
+  `centroid: {lat, lng}`) stops the run with an error naming the key and
+  the allowed keys. The only extra key allowed on a coverage entry is
+  `place` (free text, ignored).
+- `temporal` and `spatial` are each optional, but every coverage entry
+  needs at least one of them (`coverage:` with only `target` is an
+  error).
+- Dates are ISO dates (`YYYY-MM-DD`) or ISO timestamps. A timestamp is
+  converted to **UTC** first (no time zone = UTC), then only the date is
+  kept: `2011-03-11T23:46:00-05:00` → `2011-03-12`.
 - Coordinates: `centroid` takes `lat`/`lon`; `point` is `[lon, lat]`;
   `bbox` is `[minLon, minLat, maxLon, maxLat]`; `polygon` is a WKT
   `POLYGON((lon lat, ...))`. Note the order **lon before lat** in
   `point`, `bbox` and `polygon`.
-- A `target` (form 1) or a dataset path (form 2) that matches no dataset
-  only logs a warning; that coverage is then not attached anywhere.
+- `target` (form 1) is `all`, a dataset path (`run1/output/fault.xdmf`)
+  or a file name (`README.md`). A file name must match exactly **one**
+  dataset — if several runs contain a file with that name, the run stops
+  and lists them, so give the path instead. A `target` that matches no
+  dataset stops the run as well.
+- A dataset path in form 2 that matches no dataset only logs a warning;
+  that entry is then not attached anywhere.
 
 ## File format / file type lookup
 
