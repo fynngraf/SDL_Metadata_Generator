@@ -60,15 +60,15 @@ def run_generator(fixture: Path, output_name: str) -> subprocess.CompletedProces
 
 
 def check_fixture(fixture: Path):
-    """Return True (identical), False (different/error) or None (skipped)."""
+    """Return True (identical) or False (different, error or missing reference)."""
     name = fixture.name
     expected_file = EXPECTED_DIR / f"{name}.json"
     output_name = f"_check_{name}.json"
     output_file = OUTPUT_DIR / output_name
 
     if not expected_file.exists():
-        print(f"[SKIP]  {name}: no reference file tests/expected/{name}.json")
-        return None
+        print(f"[FAIL]  {name}: no reference file tests/expected/{name}.json")
+        return False
 
     # remove a leftover from an earlier run, otherwise the generator asks
     # whether to overwrite it
