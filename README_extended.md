@@ -61,6 +61,8 @@ templates/
   example_README.md            # ready-to-copy README template for a new experiment
 tests/
   check_golden.py              # compares the output against the reference outputs
+  conftest.py                  # shared helpers for the pytest tests
+  test_*.py                    # pytest tests (see "Tests")
   fixtures/                    # small experiment folders (empty files + real README)
   expected/                    # reference output for each fixture
 metadata/                      # generated output lands here (created automatically)
@@ -426,6 +428,26 @@ writes the result to `metadata/sdl_exp_309_metadata.json`, and (because of
   trailing slash (`../sdl_data/sdl_exp_309/`), `.` (when started inside
   the experiment folder) or `..` are fine — the path is made absolute
   first, so the real folder name is used.
+
+## Tests
+
+All tests run with [pytest](https://docs.pytest.org):
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest tests
+```
+
+- `tests/test_golden.py` — every fixture must produce its reference
+  output (the same check as `check_golden.py`, see below).
+- `tests/test_authors_version.py`, `tests/test_file_classification.py`,
+  `tests/test_coverage.py` — single functions (author IDs, version, file
+  type/format, hidden files, coverage input).
+- `tests/test_command_line.py` — the generator run as a command, like a
+  user or a SLURM job would run it (another working directory, no
+  terminal, `--force`, special characters, unknown extensions, ...).
+
+Run them after every change; all must pass before a change is merged.
 
 ## Checking changes (reference outputs)
 

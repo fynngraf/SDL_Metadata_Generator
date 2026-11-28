@@ -1,0 +1,134 @@
+"""
+End-to-end tests: the generator is run as a command, like a user (or a
+SLURM job) would run it. Review steps 1, 2, 4 and 5.
+"""
+import json
+
+from conftest import REPO_ROOT, replace_readme_coverage, replace_readme_line, run_generator
+
+
+def read_output(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def test_runs_from_another_directory_without_terminal(experiment, tmp_path):
+    # B1, B4: started elsewhere, stdin empty, output next to the given --output_dir
+    out_dir = tmp_path / "out"
+    result = run_generator("--path", experiment, "--output_dir", out_dir, cwd=tmp_path)
+    assert result.returncode == 0, result.stderr
+    assert (out_dir / "exp_metadata.json").exists()
+    assert not (tmp_path / "templates").exists()
+
+
+def test_path_is_required():
+    result = run_generator()
+    assert result.returncode != 0
+    assert "--path" in result.stderr
+
+
+def test_dot_as_path_gives_real_experiment_name(experiment, tmp_path):
+    # B5
+    result = run_generator("--path", ".", "--output_dir", tmp_path / "out", cwd=experiment)
+    assert result.returncode == 0, result.stderr
+    assert (tmp_path / "out" / "exp_metadata.json").exists()
+
+
+def test_existing_output_needs_force(experiment, tmp_path):
+    out_dir = tmp_path / "out"
+    assert run_generator("--path", experiment, "--output_dir", out_dir).returncode == 0
+    second = run_generator("--path", experiment, "--output_dir", out_dir)
+    assert second.returncode != 0
+    assert "use --force" in second.stderr
+    assert run_generator("--path", experiment, "--output_dir", out_dir, "--force").returncode == 0
+
+
+def test_special_characters_give_valid_json(experiment, tmp_path):
+    # A1, A2, A3: quotes, backslash, Jinja-like text, odd README keys
+    readme = experiment / "README.md"
+    replace_readme_line(readme, "keywords:",
+                        'keywords: ["seissol"]\nnote: \'The "Sumatra" run, see C:\\data, uses {{ mu_s }} and {% raw %}\''
+                        '\nall_datasets: "x"\n2026: "year"')
+    result = run_generator("--path", experiment, "--output_dir", tmp_path / "out")
+    assert result.returncode == 0, result.stderr
+    data = read_output(tmp_path / "out" / "exp_metadata.json")
+    assert data["note"] == 'The "Sumatra" run, see C:\\data, uses {{ mu_s }} and {% raw %}'
+    assert data["2026"] == "year"
+
+
+def test_generated_keys_in_readme_stop_the_run(experiment, tmp_path):
+    replace_readme_line(experiment / "README.md", "keywords:", 'keywords: ["seissol"]\nauthors: "x"')
+    result = run_generator("--path", experiment, "--output_dir", tmp_path / "out")
+    assert result.returncode != 0
+    assert "authors" in result.stderr
+
+
+def test_unquoted_author_ids_and_version(experiment, tmp_path):
+    # A4, A5
+    readme = experiment / "README.md"
+    replace_readme_line(readme, "author:", "author: [68, 81, 36, 82, 36]")
+    replace_readme_line(readme, "version:", "version: 2")
+    result = run_generator("--path", experiment, "--output_dir", tmp_path / "out")
+    assert result.returncode == 0, result.stderr
+    assert "listed more than once" in result.stderr
+    data = read_output(tmp_path / "out" / "exp_metadata.json")
+    assert [a["familyName"] for a in data["authors"]] == ["Madden", "Ulrich", "Christadler", "Gabriel"]
+    assert data["versions"][0]["version"] == "2"
+
+
+def test_unknown_author_id_stops_the_run(experiment, tmp_path):
+    replace_readme_line(experiment / "README.md", "author:", 'author: ["36", "99"]')
+    result = run_generator("--path", experiment, "--output_dir", tmp_path / "out")
+    assert result.returncode != 0
+    assert "not found in authors.json: 99" in result.stderr
+
+
+def test_decimal_version_stops_the_run(experiment, tmp_path):
+    replace_readme_line(experiment / "README.md", "version:", "version: 1.10")
+    result = run_generator("--path", experiment, "--output_dir", tmp_path / "out")
+    assert result.returncode != 0
+    assert "in quotes" in result.stderr
+
+
+def test_hidden_files_and_unknown_extensions(experiment, tmp_path):
+    # B2, B6, B7: no questions, hidden files skipped, one summary warning
+    (experiment / ".git" / "hooks").mkdir(parents=True)
+    for name in [".git/config", ".DS_Store", "desktop.ini", "Makefile", "a.zip", "b.zip"]:
+        (experiment / name).touch()
+    result = run_generator("--path", experiment, "--output_dir", tmp_path / "out")
+    assert result.returncode == 0, result.stderr
+    assert "Skipped hidden/system files and folders: .DS_Store, .git, desktop.ini" in result.stderr
+    assert "(no extension) (1 file), .zip (2 files)" in result.stderr
+    data = read_output(tmp_path / "out" / "exp_metadata.json")
+    paths = {d["path"]: d for d in data["versions"][0]["datasets"]}
+    assert not any(p.startswith(".") or p == "desktop.ini" for p in paths)
+    assert paths["Makefile"]["fileFormat"] == "UNKNOWN"
+    assert paths["a.zip"]["fileFormat"] == "ZIP"
+    assert [s["name"] for s in data["versions"][0]["simulations"]] == [
+        "Phi03_scen4_32829263", "Phi03_scen6_32911609", "Phi07_Scen4_32606199", "Phi07_Scen6_32765192"
+    ]
+
+
+def test_coverage_target_by_path(experiment, tmp_path):
+    # A11
+    replace_readme_coverage(
+        experiment / "README.md",
+        "coverage:\n"
+        "  temporal: {start: 2011-03-11T23:46:00-05:00, end: 2011-03-11T23:46:00-05:00}\n"
+        "  target: Phi03_scen4_32829263/parameters_scen4_Phi03_normal.par",
+    )
+    result = run_generator("--path", experiment, "--output_dir", tmp_path / "out")
+    assert result.returncode == 0, result.stderr
+    datasets = read_output(tmp_path / "out" / "exp_metadata.json")["versions"][0]["datasets"]
+    with_coverage = [d for d in datasets if "temporalCoverage" in d]
+    assert [d["path"] for d in with_coverage] == ["Phi03_scen4_32829263/parameters_scen4_Phi03_normal.par"]
+    # A12: converted to UTC
+    assert with_coverage[0]["temporalCoverage"] == {"startDate": "2011-03-12", "endDate": "2011-03-12"}
+
+
+def test_tables_are_not_changed_by_a_run(experiment, tmp_path):
+    # B3
+    tables = sorted((REPO_ROOT / "templates").glob("*.json"))
+    before = {t.name: t.read_bytes() for t in tables}
+    (experiment / "new.weird").touch()
+    assert run_generator("--path", experiment, "--output_dir", tmp_path / "out").returncode == 0
+    assert {t.name: t.read_bytes() for t in tables} == before
