@@ -23,6 +23,7 @@ from readme_description_lookup import (
 from coverage_lookup import (
     extract_coverage,
     get_coverage_target,
+    resolve_coverage_target,
     build_api_coverage,
     is_per_dataset_coverage,
     build_per_dataset_coverage,
@@ -312,7 +313,6 @@ def main():
         else:
             coverage_target = get_coverage_target(coverage)
             api_coverage = build_api_coverage(coverage)
-    coverage_applied = False
     applied_dataset_paths = set()
 
     # load author database
@@ -369,6 +369,13 @@ def main():
         all_items.append(item)
     if skipped_names:
         logger.info(f"Skipped hidden/system files and folders: {', '.join(sorted(skipped_names))}")
+
+    # form 1 coverage: the dataset paths its "target" refers to (stops with
+    # an error if the target matches no dataset or several)
+    coverage_target_paths = set()
+    if api_coverage is not None:
+        all_dataset_paths = [item.relative_to(input_path).as_posix() for item in all_items if item.is_file()]
+        coverage_target_paths = resolve_coverage_target(coverage_target, all_dataset_paths)
 
     # Phase 1: collect all dataset paths up front and group them by their
     # top-level folder, so we can fill in "datasetPaths" for each simulation
@@ -458,13 +465,11 @@ def main():
                 entry_coverage = per_dataset_coverage.get(dataset_path)
                 if entry_coverage:
                     dataset_coverage = entry_coverage
-                    coverage_applied = True
                     applied_dataset_paths.add(dataset_path)
                     logger.debug(f"Attaching per-dataset coverage to dataset: {dataset_path}")
-            elif coverage is not None and (coverage_target == "all" or file_name == coverage_target):
+            elif dataset_path in coverage_target_paths:
                 dataset_coverage = api_coverage
-                coverage_applied = True
-                logger.debug(f"Attaching coverage to dataset: {file_name}")
+                logger.debug(f"Attaching coverage to dataset: {dataset_path}")
 
             datasets.append(
                 build_dataset(file_name, dataset_path, file_format, file_type, description, dataset_coverage))
@@ -477,8 +482,6 @@ def main():
                 f"coverage entries for {len(missing)} dataset path(s) were not found among the "
                 f"generated datasets and were not attached: {preview}"
             )
-    elif coverage is not None and not coverage_applied:
-        logger.warning(f"coverage.target '{coverage_target}' was not found among the generated "f"datasets - no coverage was attached to any dataset")
 
 
     report_unknown_extensions(unknown_format_extensions, format_map_file, "file format = extension in capitals, UNKNOWN without extension")
