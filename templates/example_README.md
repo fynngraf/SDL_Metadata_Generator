@@ -14,6 +14,8 @@ Generator to build the experiment's metadata.json. Keep the reserved keys
 add/edit the entries themselves. `name`, `description`, `author` and
 `version` are required; every other top-level key (e.g. `keywords`,
 `path`) is optional and passed through into metadata.json as-is.
+Write `version` in quotes (`"1.10"`, not `1.10`) and do not use `authors`
+or `versions` as keys - the generator builds those itself.
 `folders`, `extensions`, `folders_fallback`, `filename_keywords` and
 `coverage` are all optional - remove any section you don't need. Use
 `{folder}` as a placeholder for the name of the top-level run/model
