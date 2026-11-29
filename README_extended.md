@@ -43,13 +43,27 @@ For one experiment directory, the generator:
   older versions)
 - Packages: `pyyaml` 6.0 or newer
 
+Install it as the command `sdl_metadata_generator` (recommended), from
+inside the repository folder:
+
 ```bash
-pip install -r requirements.txt
+pip install -e .
 ```
+
+`-e` ("editable") means the command always runs the code of this folder —
+changes (e.g. a `git pull`) take effect immediately, and `templates/` is
+found next to the script. A normal install without `-e` is not supported.
+To also install the test tools: `pip install -e ".[test]"`.
+
+Alternatively, only install the dependencies and call the script with
+`python`: `pip install -r requirements.txt`.
 
 ## Directory layout
 
 ```
+pyproject.toml                 # makes "pip install -e ." provide the command
+requirements.txt               # dependencies (alternative to pyproject.toml)
+requirements-dev.txt           # dependencies + test tools
 sdl_metadata_generator.py      # entry point; builds and writes the metadata
 file_format_lookup.py          # file extension -> file format
 file_type_lookup.py            # extension / path keyword -> file type
@@ -179,6 +193,10 @@ Lookup order for a file:
 4. `extensions[".ext"]` (non-priority form, i.e. a plain string)
 5. `folders_fallback[<exact parent folder name>]`
 6. generic fallback: `"Description of <file_name>"`
+
+Files directly in the experiment folder (e.g. `README.md`) have no parent
+folder inside the experiment, so steps 3 and 5 are skipped for them — a
+`folders` entry named like the experiment folder does not apply to them.
 
 **`filename_keywords`** distinguish files that share an extension, e.g.
 SeisSol's `…-volume_cell.h5` and `…-surface_cell.h5`. The file name
@@ -338,11 +356,13 @@ The script can be started from **any directory**. `templates/`,
 not in the current working directory:
 
 ```bash
-user@system:~/SDL_Metadata_Generator$ python sdl_metadata_generator.py --path=../sdl_data/sdl_exp_309
+user@system:~/sdl_data$ sdl_metadata_generator --path=sdl_exp_309
 user@system:~/sdl_data$ python ~/SDL_Metadata_Generator/sdl_metadata_generator.py --path=sdl_exp_309
 ```
 
-Both calls read the same experiment and write the same output file.
+The first form needs `pip install -e .` (see "Requirements"), the second
+works without installing. Both read the same experiment and write the same
+output file.
 
 ### Output file
 
@@ -513,21 +533,3 @@ existing one**.
 **Updating an existing experiment's metadata:** re-run the generator
 (e.g. after editing the experiment's `README.md`) and re-import the
 resulting metadata file via **Edit Bulk**.
-
-## Planned
-
-The script is intended to eventually be installable as a standalone
-command, without typing the path to the script:
-
-```bash
-sdl_metadata_generator --path=<path to experiment directory>
-```
-
-made available via:
-
-```bash
-export PYTHONPATH=$PYTHONPATH:/<path to SDL_Metadata_Generator>
-```
-
-Not implemented yet — for now, run `python <path to>/sdl_metadata_generator.py ...`
-from any directory as described in "Running the script".

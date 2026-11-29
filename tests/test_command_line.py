@@ -158,3 +158,14 @@ def test_missing_authors_table_stops_the_run(experiment, tmp_path):
     result = run_generator("--path", experiment, "--output_dir", tmp_path / "out", "--templates_dir", templates)
     assert result.returncode == 1
     assert "ERROR: Authors table not found" in result.stderr
+
+
+def test_files_in_experiment_folder_ignore_folders_entry_with_experiment_name(experiment, tmp_path):
+    # C8: a "folders" entry named like the experiment folder must not apply to
+    # files directly in the experiment folder (they have no parent folder)
+    replace_readme_line(experiment / "README.md", "folders:", 'folders:\n  exp: "must not be used"')
+    result = run_generator("--path", experiment, "--output_dir", tmp_path / "out")
+    assert result.returncode == 0, result.stderr
+    datasets = read_output(tmp_path / "out" / "exp_metadata.json")["versions"][0]["datasets"]
+    readme = next(d for d in datasets if d["path"] == "README.md")
+    assert readme["description"] == "Description of README.md"
