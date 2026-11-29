@@ -1,1 +1,16 @@
-.idea/workspace.xml
+# Python
+__pycache__/
+*.egg-info/
+build/
+.pytest_cache/
+
+# virtual environments
+.venv*/
+venv/
+
+# IDE settings (PyCharm) - personal, not part of the project
+.idea/
+
+# output and logs of the generator (created next to the script)
+metadata/
+logs/

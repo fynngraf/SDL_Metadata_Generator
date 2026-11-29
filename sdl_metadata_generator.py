@@ -416,7 +416,7 @@ def collect_items(input_path: Path, output_file: Path) -> tuple[list[Path], list
 
 
 # one dataset entry per file - in a single pass over all files
-def build_datasets(files: list[Path], exp_id: str, descriptions: dict, tables: Tables, coverage: CoveragePlan) -> list[dict]:
+def build_datasets(files: list[Path], descriptions: dict, tables: Tables, coverage: CoveragePlan) -> list[dict]:
     datasets = []
     for relative_path in files:
         file_name = relative_path.name
@@ -430,9 +430,9 @@ def build_datasets(files: list[Path], exp_id: str, descriptions: dict, tables: T
         # the experiment folder
         top_level_name = relative_path.parts[0] if len(relative_path.parts) > 1 else None
         # immediate parent folder, used for "folders"/"folders_fallback" in the
-        # README; for files directly in the experiment folder this is the
-        # experiment folder's own name (review item C8, unchanged for now)
-        folder_name = relative_path.parent.name or exp_id
+        # README; None for files directly in the experiment folder - they have
+        # no parent folder inside the experiment (review item C8)
+        folder_name = relative_path.parent.name or None
 
         file_format = get_file_format(file_name, tables.format_map, tables.unknown_formats)
         file_type = get_file_type(
@@ -498,7 +498,7 @@ def main():
     coverage.resolve_target([f.as_posix() for f in files])
 
     # datasets first: the simulations take their "datasetPaths" from them
-    datasets = build_datasets(files, exp_id, descriptions, tables, coverage)
+    datasets = build_datasets(files, descriptions, tables, coverage)
     simulations = build_simulations(folders, datasets, descriptions)
 
     report_warnings(tables, coverage)
@@ -514,7 +514,9 @@ def main():
 # shown as well, and any other error (a bug) always shows it
 USER_ERRORS = (ValueError, FileNotFoundError, FileExistsError)
 
-if __name__ == '__main__':
+# entry point of the "sdl_metadata_generator" command (see pyproject.toml)
+# and of "python sdl_metadata_generator.py"
+def cli():
     try:
         main()
     except USER_ERRORS as error:
@@ -522,3 +524,7 @@ if __name__ == '__main__':
             raise
         print(f"ERROR: {error}", file=sys.stderr)
         sys.exit(1)
+
+
+if __name__ == '__main__':
+    cli()

@@ -1,0 +1,38 @@
+# Makes the generator installable as the command "sdl_metadata_generator".
+# Install it "editable" from the repository folder:
+#
+#     pip install -e .
+#
+# The command then always runs the code of this folder (changes take effect
+# immediately) and finds templates/ next to sdl_metadata_generator.py.
+# A normal (non-editable) install is not supported, because templates/ is
+# not part of an installed package.
+
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sdl-metadata-generator"
+version = "0.2.0"
+description = "Generates SDL experiment metadata from an experiment folder and its README.md"
+requires-python = ">=3.10"
+dependencies = ["pyyaml>=6.0"]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[project.scripts]
+sdl_metadata_generator = "sdl_metadata_generator:cli"
+
+[tool.setuptools]
+py-modules = [
+    "sdl_metadata_generator",
+    "file_format_lookup",
+    "file_type_lookup",
+    "readme_description_lookup",
+    "coverage_lookup",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

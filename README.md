@@ -4,9 +4,14 @@ Generates a metadata file for SDL from an experiment's data folder + its `README
 
 ## Install
 
+From inside the repository folder (Python 3.10+):
+
 ```bash
-pip install -r requirements.txt
+pip install -e .
 ```
+
+This provides the command `sdl_metadata_generator`; `-e` keeps it linked
+to this folder, so a `git pull` takes effect immediately.
 
 ## Experiment README.md
 
@@ -38,12 +43,15 @@ extensions:
 Can be started from any directory:
 
 ```bash
-user@system:~/SDL_Metadata_Generator$ python sdl_metadata_generator.py --path=../sdl_data/sdl_exp_309
+user@system:~/sdl_data$ sdl_metadata_generator --path=sdl_exp_309
 ```
+
+Without installing: `python <path to>/sdl_metadata_generator.py --path=...`.
 
 - `--path` (required): path to the experiment's data folder. Last segment = experiment name.
 - `--output_file` (optional, default `<exp_id>_metadata.json`): output filename.
 - `--output_dir` (optional, default `metadata/` next to the script): output directory.
+- `--force` (optional flag): overwrite an existing output file.
 - `--debug` (optional flag): verbose logging + log file in `logs/` — see `README_extended.md`.
 
 Output is written to `metadata/<output filename>` next to the script (or
@@ -55,16 +63,5 @@ get fallback values and are listed in a warning at the end.
 
 - **New experiment:** SDL → Create → Experiment Bulk → select the generated metadata file → then upload data via Upload.
 - **Update existing:** re-run the generator → re-import via Edit Bulk.
-
-## Planned
-
-Eventually runnable as a standalone command from anywhere:
-
-```bash
-sdl_metadata_generator --path=<path to experiment directory>
-```
-
-made available via `export PYTHONPATH=$PYTHONPATH:/<path to SDL_Metadata_Generator>`.
-Not implemented yet.
 
 Full details (README format, authors, descriptions, coverage, `--debug`, admin options): see `README_extended.md`.

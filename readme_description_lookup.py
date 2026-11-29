@@ -191,7 +191,7 @@ def get_simulation_description(descriptions: dict, folder_name: str) -> str:
 def get_dataset_description(
     descriptions: dict,
     file_name: str,
-    folder_name: str,
+    folder_name: str | None,
     top_level_name: str | None = None,
 ) -> str:
     """
@@ -199,7 +199,10 @@ def get_dataset_description(
     0. descriptions["extensions"][".ext"] IF marked "priority: true"
        (overrides everything else on purpose)
     1. descriptions["filename_keywords"]         (keyword token in the file name)
-    2. descriptions["folders"][folder_name]      (exact immediate parent folder)
+    2. descriptions["folders"][folder_name]      (exact immediate parent folder;
+                                                  folder_name is None for files
+                                                  directly in the experiment
+                                                  folder, so 2. and 4. are skipped)
     3. descriptions["extensions"][".ext"]        (file extension, non-priority)
     4. descriptions["folders_fallback"][folder_name]
     5. generic fallback: "Description of <file_name>"
