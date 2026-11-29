@@ -416,7 +416,7 @@ def collect_items(input_path: Path, output_file: Path) -> tuple[list[Path], list
 
 
 # one dataset entry per file - in a single pass over all files
-def build_datasets(files: list[Path], descriptions: dict, tables: Tables, coverage: CoveragePlan) -> list[dict]:
+def build_datasets(files: list[Path], exp_id: str, descriptions: dict, tables: Tables, coverage: CoveragePlan) -> list[dict]:
     datasets = []
     for relative_path in files:
         file_name = relative_path.name
@@ -443,7 +443,11 @@ def build_datasets(files: list[Path], descriptions: dict, tables: Tables, covera
             path_type_map=tables.path_type_map,
             unknown_extensions=tables.unknown_types,
         )
-        description = get_dataset_description(descriptions, file_name, folder_name, top_level_name)
+        # "{folder}" in a description is replaced with the run folder; files
+        # directly in the experiment folder have none, so the experiment
+        # folder's name is used instead (otherwise "{folder}" would stay as text)
+        placeholder_name = top_level_name or exp_id
+        description = get_dataset_description(descriptions, file_name, folder_name, placeholder_name)
 
         datasets.append(build_dataset(
             file_name, dataset_path, file_format, file_type, description, coverage.coverage_for(dataset_path)
@@ -498,7 +502,7 @@ def main():
     coverage.resolve_target([f.as_posix() for f in files])
 
     # datasets first: the simulations take their "datasetPaths" from them
-    datasets = build_datasets(files, descriptions, tables, coverage)
+    datasets = build_datasets(files, exp_id, descriptions, tables, coverage)
     simulations = build_simulations(folders, datasets, descriptions)
 
     report_warnings(tables, coverage)

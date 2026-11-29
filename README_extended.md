@@ -214,7 +214,11 @@ folders fall back to `"Description of <folder_name>"`.
 
 The placeholder `{folder}` in any description is replaced with the
 **top-level** run/model folder name the file is located under (not the
-file's direct parent folder if it's nested deeper).
+file's direct parent folder if it's nested deeper). For files directly in
+the experiment folder, which are not inside a run folder, the experiment
+folder's own name is used: with `.sh: "{folder}: Slurm batch scheduling
+script"`, `run1/job.sh` gets `run1: Slurm ...` and a `submit.sh` next to
+the README gets `<experiment folder>: Slurm ...`.
 
 ## Coverage
 

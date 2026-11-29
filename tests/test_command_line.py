@@ -169,3 +169,15 @@ def test_files_in_experiment_folder_ignore_folders_entry_with_experiment_name(ex
     datasets = read_output(tmp_path / "out" / "exp_metadata.json")["versions"][0]["datasets"]
     readme = next(d for d in datasets if d["path"] == "README.md")
     assert readme["description"] == "Description of README.md"
+
+
+def test_folder_placeholder_for_files_in_experiment_folder(experiment, tmp_path):
+    # "{folder}" is the run folder; files directly in the experiment folder
+    # get the experiment folder's name instead of a literal "{folder}"
+    (experiment / "submit.sh").touch()
+    result = run_generator("--path", experiment, "--output_dir", tmp_path / "out")
+    assert result.returncode == 0, result.stderr
+    datasets = {d["path"]: d for d in read_output(tmp_path / "out" / "exp_metadata.json")["versions"][0]["datasets"]}
+    assert datasets["submit.sh"]["description"] == "exp: Slurm batch scheduling script"
+    run_scripts = [d for p, d in datasets.items() if p.startswith("Phi03_scen4_32829263/") and p.endswith(".sh")]
+    assert run_scripts and run_scripts[0]["description"] == "Phi03_scen4_32829263: Slurm batch scheduling script"
