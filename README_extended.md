@@ -315,8 +315,8 @@ It is resolved in this order:
    words at `/`, `_`, `-`, `.` and spaces; case is ignored; the file name
    itself is not checked. Examples for the keyword `output`:
    `output`, `outputs`, `output_scen4`, `normal_output` match;
-   `throughput` does not. The keyword `fault` therefore no longer matches
-   a folder like `default_setup`. Folders **above** the experiment (the
+   `logoutput` does not (no word starts with `output`). The keyword
+   `fault` therefore no longer matches a folder like `default_setup`. Folders **above** the experiment (the
    `--path` prefix, e.g. `$SCRATCH/output_tests/...`) are never checked.
    If several keywords match, the first one in the JSON wins — avoid
    overlapping keywords.
@@ -336,7 +336,7 @@ at the end of the run lists all such extensions with the number of files
 (files without an extension appear as `(no extension)`):
 
 ```
-WARNING: Extension(s) not in .../templates/file_format_map.json: .nc (1 file), .zip (3 files) - used fallback (file format = extension in capitals). Add them to the table by hand to set the right value.
+WARNING: Extension(s) not in .../templates/file_format_map.json: .nc (1 file), .zip (3 files) - used fallback (file format = extension in capitals, UNKNOWN without extension). Add them to the table by hand to set the right value.
 ```
 
 To set proper values, add the extensions to the JSON files by hand,
@@ -379,7 +379,7 @@ If the output file already exists, the script stops with an error and
 writes nothing:
 
 ```
-FileExistsError: Output file already exists: <path> - use --force to overwrite it
+ERROR: Output file already exists: <path> - use --force to overwrite it
 ```
 
 Add `--force` to overwrite it.
@@ -475,9 +475,12 @@ writes the result to `metadata/sdl_exp_309_metadata.json`, and (because of
 All tests run with [pytest](https://docs.pytest.org):
 
 ```bash
-pip install -r requirements-dev.txt
-python -m pytest tests
+pip install -e ".[test]"
+python -m pytest
 ```
+
+(`pip install -r requirements-dev.txt` installs the same packages without
+the command.)
 
 - `tests/test_golden.py` — every fixture must produce its reference
   output (the same check as `check_golden.py`, see below).
