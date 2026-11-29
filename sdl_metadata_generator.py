@@ -10,6 +10,7 @@ import json
 import logging
 import os
 from collections import Counter
+from dataclasses import dataclass, field
 from pathlib import Path
 from file_format_lookup import get_file_format, load_format_map, DEFAULT_MAP_FILE as DEFAULT_FORMAT_MAP_FILE
 from file_type_lookup import (
@@ -247,40 +248,89 @@ def parse_args():
     return parser.parse_args()
 
 
-def main():
-    args = parse_args()
+# ---------------------------------------------------------------------------
+# The steps of a run. main() at the end calls them one after the other.
+# ---------------------------------------------------------------------------
 
+# the three lookup tables of templates/, plus the extensions that were
+# missing from them during this run (reported once at the end)
+@dataclass
+class Tables:
+    format_map: dict
+    type_map: dict
+    path_type_map: dict
+    format_map_file: str
+    type_map_file: str
+    unknown_formats: Counter = field(default_factory=Counter)
+    unknown_types: Counter = field(default_factory=Counter)
+
+
+# the README's optional coverage section, prepared for attaching it to datasets:
+# form 1 = one shared coverage for "target", form 2 = one coverage per dataset path
+@dataclass
+class CoveragePlan:
+    shared: dict | None = None
+    target: str = "all"
+    target_paths: set = field(default_factory=set)
+    per_dataset: dict | None = None
+    applied_paths: set = field(default_factory=set)
+
+    def resolve_target(self, dataset_paths: list) -> None:
+        """Form 1: find the datasets "target" refers to (stops on no / several matches)."""
+        if self.shared is not None:
+            self.target_paths = resolve_coverage_target(self.target, dataset_paths)
+
+    def coverage_for(self, dataset_path: str) -> dict | None:
+        """The coverage to attach to one dataset, or None."""
+        if self.per_dataset is not None:
+            entry_coverage = self.per_dataset.get(dataset_path)
+            if entry_coverage:
+                self.applied_paths.add(dataset_path)
+                logger.debug(f"Attaching per-dataset coverage to dataset: {dataset_path}")
+                return entry_coverage
+        elif dataset_path in self.target_paths:
+            logger.debug(f"Attaching coverage to dataset: {dataset_path}")
+            return self.shared
+        return None
+
+
+# experiment folder, experiment name and output file from the command line
+def resolve_paths(args) -> tuple[Path, str, Path]:
     # absolute and normalized, so that "./", "../x" or a trailing slash still
     # give the real folder name (symlinks are kept as given, not resolved)
-    input_path = Path(os.path.abspath(args.path))  # e.g. /home/user/sdl_data/sdl_exp_309
+    input_path = Path(os.path.abspath(args.path))                           # e.g. /home/user/sdl_data/sdl_exp_309
     exp_id = input_path.name                                                # e.g. "sdl_exp_309"
+    output_filename = args.output_file or f"{exp_id}_metadata.json"         # e.g. "sdl_exp_309_metadata.json"
+    output_file = Path(args.output_dir) / output_filename                   # e.g. <script folder>/metadata/sdl_exp_309_metadata.json
+    return input_path, exp_id, output_file
 
+
+# console output, and with --debug additionally logs/<exp_id>_run.log
+def setup_logging(exp_id: str, debug: bool) -> None:
     handlers = [logging.StreamHandler()]
-    if args.debug:
+    if debug:
         log_file = SCRIPT_DIR / "logs" / f"{exp_id}_run.log"
         log_file.parent.mkdir(parents=True, exist_ok=True)
         handlers.append(logging.FileHandler(log_file, mode="w", encoding="utf-8"))
-
-    logging.basicConfig(level=logging.DEBUG if args.debug else logging.INFO, format="%(levelname)s: %(message)s", handlers=handlers)
-
-    output_filename = args.output_file or f"{exp_id}_metadata.json"         # e.g. "sdl_exp_309_metadata.json"
-    output_file = Path(args.output_dir) / output_filename                   # e.g. <script folder>/metadata/sdl_exp_309_metadata.json
+    logging.basicConfig(level=logging.DEBUG if debug else logging.INFO, format="%(levelname)s: %(message)s", handlers=handlers)
 
 
-    logger.info(f'Experiment : {exp_id}')
+# log the paths of this run and stop early if they cannot work
+def check_paths(input_path: Path, output_file: Path, force: bool) -> None:
+    logger.info(f'Experiment : {input_path.name}')
     logger.info(f'Input Path : {input_path}')
     logger.info(f'Output File : {output_file}')
 
     if not input_path.is_dir():
         raise FileNotFoundError(f"Input path is not an existing directory: {input_path}")
-
-    if output_file.exists() and not args.force:
+    if output_file.exists() and not force:
         raise FileExistsError(f"Output file already exists: {output_file} - use --force to overwrite it")
 
-    # The README.md (in the raw experiment data directory, i.e. input_path)
-    # is now the single source for both the experiment's metadata (name,
-    # description, author, version, ...) and its description assignments -
-    # both are read from the same embedded yaml block.
+
+# read the yaml block of the experiment's README.md - the single source of the
+# experiment's metadata (name, description, author, version, ...), of the
+# descriptions for folders and files, and of the optional coverage
+def read_readme(input_path: Path) -> tuple[dict, dict, dict | None]:
     readme_path = input_path / "README.md"
     if not readme_path.exists():
         raise FileNotFoundError(f"No README.md found in {input_path} - a README with a yaml " f"block (name, description, author, version, ...) is required")
@@ -288,7 +338,7 @@ def main():
     logger.info(f"Reading experiment metadata and descriptions from: {readme_path}")
     readme_data = load_readme_yaml(str(readme_path))
     meta = extract_meta(readme_data)
-    readme_descriptions = extract_descriptions(readme_data)
+    descriptions = extract_descriptions(readme_data)
 
     required_fields = {"name", "description", "author", "version"}
     # None, "" and [] count as missing - but not 0 (e.g. version: 0)
@@ -301,61 +351,50 @@ def main():
     meta["version"] = normalize_version(meta["version"])
     logger.debug(f'metadata : {meta}')
 
-    # Optional spatialCoverage/temporalCoverage, attached further down once
-    # each dataset is actually rendered. Entirely optional - everything
-    # below stays None if the README has no "coverage" section at all.
-    # Two forms: a single shared block (coverage_target/api_coverage) or
-    # one independent coverage entry per dataset path
-    # (per_dataset_coverage) - see coverage_lookup.py for both formats.
-
-    coverage = extract_coverage(readme_data)
-    per_dataset_coverage = None
-    coverage_target = None
-    api_coverage = None
-    if coverage is not None:
-        if is_per_dataset_coverage(coverage):
-            per_dataset_coverage = build_per_dataset_coverage(coverage)
-        else:
-            coverage_target = get_coverage_target(coverage)
-            api_coverage = build_api_coverage(coverage)
-    applied_dataset_paths = set()
-
-    # load author database
-    authors_db = load_authors(args.templates_dir)
-
-    # resolve author IDs to full author info
-    authors = resolve_authors(normalize_author_ids(meta['author']), authors_db)
-    logger.debug(f'authors : {authors}')
+    return meta, descriptions, extract_coverage(readme_data)
 
 
-    # Load the shared lookup tables once (stored centrally in templates_dir,
-    # like authors.json). They are only read here, never written - new
-    # extensions are added to the JSON files by hand.
-    format_map_file = str(Path(args.templates_dir) / DEFAULT_FORMAT_MAP_FILE)
-    format_map = load_format_map(format_map_file)
+# check the README's coverage section and decide which form it is
+# (see coverage_lookup.py for both forms); entirely optional
+def prepare_coverage(raw_coverage: dict | None) -> CoveragePlan:
+    plan = CoveragePlan()
+    if raw_coverage is None:
+        return plan
+    if is_per_dataset_coverage(raw_coverage):
+        plan.per_dataset = build_per_dataset_coverage(raw_coverage)
+    else:
+        plan.target = get_coverage_target(raw_coverage)
+        plan.shared = build_api_coverage(raw_coverage)
+    return plan
 
-    # file_type by extension (input/output/product/...)
-    type_map_file = str(Path(args.templates_dir) / DEFAULT_TYPE_MAP_FILE)
-    type_map = load_type_map(type_map_file)
 
-    # file_type by path keyword (e.g. "output" in a folder name -> "output"),
-    # checked before the extension table above
-    type_path_map_file = str(Path(args.templates_dir) / DEFAULT_TYPE_PATH_MAP_FILE)
-    type_path_map = load_path_type_map(type_path_map_file)
+# load the shared lookup tables once (stored centrally in templates_dir, like
+# authors.json). They are only read, never written - new extensions are added
+# to the JSON files by hand.
+def load_tables(templates_dir: str) -> Tables:
+    format_map_file = str(Path(templates_dir) / DEFAULT_FORMAT_MAP_FILE)
+    type_map_file = str(Path(templates_dir) / DEFAULT_TYPE_MAP_FILE)
+    type_path_map_file = str(Path(templates_dir) / DEFAULT_TYPE_PATH_MAP_FILE)
+    return Tables(
+        format_map=load_format_map(format_map_file),
+        type_map=load_type_map(type_map_file),                  # file_type by extension
+        path_type_map=load_path_type_map(type_path_map_file),   # file_type by path keyword, checked first
+        format_map_file=format_map_file,
+        type_map_file=type_map_file,
+    )
 
-    # extensions missing from the tables, reported once at the end
-    unknown_format_extensions = Counter()
-    unknown_type_extensions = Counter()
 
-    # collect simulation and dataset entries as plain dicts
-    simulations = []
-    datasets = []
-
-    # all files and folders of the experiment, without hidden/system entries
-    # and without the output file itself (in case --output_dir points into
-    # the experiment folder)
+# all entries of the experiment folder that become SDL objects, as paths
+# relative to the experiment folder, sorted:
+# - folders: only the TOP-LEVEL folders (e.g. J1-J5, Mesh) become
+#   "simulation" objects; deeper folders (seissol_param, mesh0, ...) only
+#   group files and would otherwise look like duplicate SDL objects
+# - files: every file (including README.md) becomes a "dataset"
+# Hidden/system entries and the output file itself (in case --output_dir
+# points into the experiment folder) are left out.
+def collect_items(input_path: Path, output_file: Path) -> tuple[list[Path], list[Path]]:
     output_file_abs = Path(os.path.abspath(output_file))
-    all_items = []
+    folders, files = [], []
     skipped_names = set()
     for item in sorted(input_path.rglob('*')):
         relative_path = item.relative_to(input_path)
@@ -366,119 +405,103 @@ def main():
             continue
         if item == output_file_abs:
             continue
-        all_items.append(item)
+        if item.is_dir():
+            if len(relative_path.parts) == 1:
+                folders.append(relative_path)
+        elif item.is_file():
+            files.append(relative_path)
     if skipped_names:
         logger.info(f"Skipped hidden/system files and folders: {', '.join(sorted(skipped_names))}")
-
-    # form 1 coverage: the dataset paths its "target" refers to (stops with
-    # an error if the target matches no dataset or several)
-    coverage_target_paths = set()
-    if api_coverage is not None:
-        all_dataset_paths = [item.relative_to(input_path).as_posix() for item in all_items if item.is_file()]
-        coverage_target_paths = resolve_coverage_target(coverage_target, all_dataset_paths)
-
-    # Phase 1: collect all dataset paths up front and group them by their
-    # top-level folder, so we can fill in "datasetPaths" for each simulation
-    # entry in phase 2 (SDL appears to create implicit duplicate objects per
-    # simulation if datasetPaths is left empty).
-    dataset_paths_by_top_level = {}
-    for item in all_items:
-        if item.is_file():
-            rel_item_parts = item.relative_to(input_path).parts
-            top_level_name = rel_item_parts[0] if len(rel_item_parts) > 1 else None
-            if top_level_name:
-                dataset_path = item.relative_to(input_path).as_posix()
-                dataset_paths_by_top_level.setdefault(top_level_name, []).append(dataset_path)
-
-    # Phase 2: generate simulations and datasets as before, now with the
-    # datasetPaths list filled in for each simulation entry.
-    # The README is included as a dataset entry like every other file -
-    # it is part of the experiment's data as far as SDL is concerned.
-    for item in all_items:
-        if item.is_dir():
-            # Only the TOP-LEVEL folders (direct children of input_path, e.g.
-            # J1-J5, Mesh) are created as standalone "simulation" objects.
-            # Deeper nested folders (seissol_param, mesh0, surface_cell, ...)
-            # are purely structural grouping folders for files and are NOT
-            # turned into their own simulation objects - otherwise every
-            # nesting level would produce an additional SDL object, which
-            # looks like duplicates.
-            rel_dir_parts = item.relative_to(input_path).parts
-            if len(rel_dir_parts) > 1:
-                continue
-
-            logger.debug(f"Generate simulation for: {item.name}")
+    return folders, files
 
 
-            # Description sourced from the README's embedded yaml block
-            # (see readme_description_lookup.py).
-            description = get_simulation_description(readme_descriptions, item.name)
+# one dataset entry per file - in a single pass over all files
+def build_datasets(files: list[Path], exp_id: str, descriptions: dict, tables: Tables, coverage: CoveragePlan) -> list[dict]:
+    datasets = []
+    for relative_path in files:
+        file_name = relative_path.name
+        logger.debug(f"Generate dataset for: {file_name}")
 
-            simulation_path = item.relative_to(input_path).as_posix()
-            dataset_paths = dataset_paths_by_top_level.get(item.name, [])
-            simulations.append(build_simulation(item.name, simulation_path, dataset_paths, description))
+        # full relative path including the file name, e.g. "J1/seissol_param/job.sh"
+        # or "README.md" for files directly in the experiment folder
+        dataset_path = relative_path.as_posix()
+        # top-level folder the file lives under (e.g. "J1"), used for the
+        # "{folder}" placeholder in descriptions; None for files directly in
+        # the experiment folder
+        top_level_name = relative_path.parts[0] if len(relative_path.parts) > 1 else None
+        # immediate parent folder, used for "folders"/"folders_fallback" in the
+        # README; for files directly in the experiment folder this is the
+        # experiment folder's own name (review item C8, unchanged for now)
+        folder_name = relative_path.parent.name or exp_id
+
+        file_format = get_file_format(file_name, tables.format_map, tables.unknown_formats)
+        file_type = get_file_type(
+            file_name,
+            # folder path inside the experiment only, e.g. "J1/output"
+            item_path=relative_path.parent.as_posix(),
+            type_map=tables.type_map,
+            path_type_map=tables.path_type_map,
+            unknown_extensions=tables.unknown_types,
+        )
+        description = get_dataset_description(descriptions, file_name, folder_name, top_level_name)
+
+        datasets.append(build_dataset(
+            file_name, dataset_path, file_format, file_type, description, coverage.coverage_for(dataset_path)
+        ))
+    return datasets
 
 
-        # for all files add a dataset
-        elif item.is_file():
-            logger.debug(f"Generate dataset for: {item.name}")
-            prefix = item.parent.name
-            file_name = item.name
+# one simulation entry per top-level folder, listing the paths of all
+# datasets below it ("datasetPaths" - SDL appears to create implicit
+# duplicate objects per simulation if it is left empty)
+def build_simulations(folders: list[Path], datasets: list[dict], descriptions: dict) -> list[dict]:
+    simulations = []
+    for folder in folders:
+        name = folder.name
+        logger.debug(f"Generate simulation for: {name}")
+        dataset_paths = [d["path"] for d in datasets if d["path"].startswith(f"{name}/")]
+        description = get_simulation_description(descriptions, name)
+        simulations.append(build_simulation(name, folder.as_posix(), dataset_paths, description))
+    return simulations
 
-            # Full relative path INCLUDING the file name (e.g.
-            # "J1/seissol_param/job.sh", or simply "README" for files
-            # directly at the root) - analogous to simulation_path for
-            # folders. Prevents colliding paths for identically named files
-            # in different subfolders (e.g. "mesh0/connect.bin" under every
-            # Jx) and avoids the "./README" edge case for root-level files.
-            rel_item_parts = item.relative_to(input_path).parts
-            dataset_path = item.relative_to(input_path).as_posix()
-            # Top-level folder this file lives under (e.g. "J1"), used to
-            # resolve the "{folder}" placeholder in README-sourced
-            # descriptions. None for files directly at the root (e.g. README
-            # itself, or Mesh files if Mesh has no further nesting).
-            top_level_name = rel_item_parts[0] if len(rel_item_parts) > 1 else None
 
-            file_format = get_file_format(file_name, format_map, unknown_format_extensions)
-            file_type = get_file_type(
-                file_name,
-                # folder path inside the experiment only, e.g. "J1/output"
-                item_path=item.parent.relative_to(input_path).as_posix(),
-                type_map=type_map,
-                path_type_map=type_path_map,
-                unknown_extensions=unknown_type_extensions,
-            )
-
-            # Description sourced from the README's embedded yaml block
-            # (see readme_description_lookup.py).
-            description = get_dataset_description(readme_descriptions, file_name, prefix, top_level_name)
-
-            dataset_coverage = None
-            if per_dataset_coverage is not None:
-                entry_coverage = per_dataset_coverage.get(dataset_path)
-                if entry_coverage:
-                    dataset_coverage = entry_coverage
-                    applied_dataset_paths.add(dataset_path)
-                    logger.debug(f"Attaching per-dataset coverage to dataset: {dataset_path}")
-            elif dataset_path in coverage_target_paths:
-                dataset_coverage = api_coverage
-                logger.debug(f"Attaching coverage to dataset: {dataset_path}")
-
-            datasets.append(
-                build_dataset(file_name, dataset_path, file_format, file_type, description, dataset_coverage))
-
-    if per_dataset_coverage is not None:
-        missing = sorted(set(per_dataset_coverage) - applied_dataset_paths)
+# warnings collected during the run, shown once at the end
+def report_warnings(tables: Tables, coverage: CoveragePlan) -> None:
+    if coverage.per_dataset is not None:
+        missing = sorted(set(coverage.per_dataset) - coverage.applied_paths)
         if missing:
             preview = ", ".join(missing[:5]) + (", ..." if len(missing) > 5 else "")
             logger.warning(
                 f"coverage entries for {len(missing)} dataset path(s) were not found among the "
                 f"generated datasets and were not attached: {preview}"
             )
+    report_unknown_extensions(tables.unknown_formats, tables.format_map_file, "file format = extension in capitals, UNKNOWN without extension")
+    report_unknown_extensions(tables.unknown_types, tables.type_map_file, "file type = output")
 
 
-    report_unknown_extensions(unknown_format_extensions, format_map_file, "file format = extension in capitals, UNKNOWN without extension")
-    report_unknown_extensions(unknown_type_extensions, type_map_file, "file type = output")
+def main():
+    args = parse_args()
+    input_path, exp_id, output_file = resolve_paths(args)
+    setup_logging(exp_id, args.debug)
+    check_paths(input_path, output_file, args.force)
+
+    meta, descriptions, raw_coverage = read_readme(input_path)
+    coverage = prepare_coverage(raw_coverage)
+
+    authors_db = load_authors(args.templates_dir)
+    authors = resolve_authors(normalize_author_ids(meta['author']), authors_db)
+    logger.debug(f'authors : {authors}')
+
+    tables = load_tables(args.templates_dir)
+
+    folders, files = collect_items(input_path, output_file)
+    coverage.resolve_target([f.as_posix() for f in files])
+
+    # datasets first: the simulations take their "datasetPaths" from them
+    datasets = build_datasets(files, exp_id, descriptions, tables, coverage)
+    simulations = build_simulations(folders, datasets, descriptions)
+
+    report_warnings(tables, coverage)
 
     # build the complete metadata and write it as JSON
     experiment = build_experiment(meta, authors, simulations, datasets)
