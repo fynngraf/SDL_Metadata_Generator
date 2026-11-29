@@ -464,6 +464,8 @@ python -m pytest tests
 - `tests/test_authors_version.py`, `tests/test_file_classification.py`,
   `tests/test_coverage.py` — single functions (author IDs, version, file
   type/format, hidden files, coverage input).
+- `tests/test_structure.py` — the single steps of a run (collecting
+  files and folders, building simulations, preparing coverage).
 - `tests/test_command_line.py` — the generator run as a command, like a
   user or a SLURM job would run it (another working directory, no
   terminal, `--force`, special characters, unknown extensions, ...).
