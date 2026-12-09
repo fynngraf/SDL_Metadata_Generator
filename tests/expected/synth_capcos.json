@@ -1,0 +1,304 @@
+{
+    "name": "synth_capcos",
+    "description": "Synthetic example experiment with two SeisSol runs, modelled on TA_CapCosSC-HPC.",
+    "keywords": [
+        "seissol",
+        "example"
+    ],
+    "authors": [
+        {
+            "givenName": "Iris",
+            "familyName": "Christadler",
+            "identifiers": [
+                {
+                    "scheme": "orcid",
+                    "value": "0000-0002-9293-0306"
+                }
+            ]
+        }
+    ],
+    "versions": [
+        {
+            "version": "1.0.0",
+            "simulations": [
+                {
+                    "datasetPaths": [
+                        "Phi03_scen4_1001/1001.err",
+                        "Phi03_scen4_1001/1001.out",
+                        "Phi03_scen4_1001/figures_slip/slip.png",
+                        "Phi03_scen4_1001/figures_stress/stress.png",
+                        "Phi03_scen4_1001/input/material.yaml",
+                        "Phi03_scen4_1001/input/parameters.par",
+                        "Phi03_scen4_1001/input/stations.csv",
+                        "Phi03_scen4_1001/job_Phi03_scen4_1001.sh",
+                        "Phi03_scen4_1001/mesh/sumatra.puml.h5",
+                        "Phi03_scen4_1001/output/Phi03_scen4_1001-energy.csv",
+                        "Phi03_scen4_1001/output/Phi03_scen4_1001-fault.xdmf",
+                        "Phi03_scen4_1001/output/Phi03_scen4_1001-fault_cell.h5",
+                        "Phi03_scen4_1001/output/Phi03_scen4_1001-miniSeissol.csv",
+                        "Phi03_scen4_1001/output/Phi03_scen4_1001-surface_cell.h5",
+                        "Phi03_scen4_1001/output/Phi03_scen4_1001_cell.h5"
+                    ],
+                    "description": "Simulation results with Phi03 (Phi03_scen4_1001)",
+                    "name": "Phi03_scen4_1001",
+                    "path": "Phi03_scen4_1001/"
+                },
+                {
+                    "datasetPaths": [
+                        "Phi07_scen6_1002/1002.err",
+                        "Phi07_scen6_1002/1002.out",
+                        "Phi07_scen6_1002/figures_slip/slip.png",
+                        "Phi07_scen6_1002/figures_stress/stress.png",
+                        "Phi07_scen6_1002/input/material.yaml",
+                        "Phi07_scen6_1002/input/parameters.par",
+                        "Phi07_scen6_1002/input/stations.csv",
+                        "Phi07_scen6_1002/job_Phi07_scen6_1002.sh",
+                        "Phi07_scen6_1002/mesh/sumatra.puml.h5",
+                        "Phi07_scen6_1002/output/Phi07_scen6_1002-energy.csv",
+                        "Phi07_scen6_1002/output/Phi07_scen6_1002-fault.xdmf",
+                        "Phi07_scen6_1002/output/Phi07_scen6_1002-fault_cell.h5",
+                        "Phi07_scen6_1002/output/Phi07_scen6_1002-miniSeissol.csv",
+                        "Phi07_scen6_1002/output/Phi07_scen6_1002-surface_cell.h5",
+                        "Phi07_scen6_1002/output/Phi07_scen6_1002_cell.h5"
+                    ],
+                    "description": "Simulation results with Phi07 (Phi07_scen6_1002)",
+                    "name": "Phi07_scen6_1002",
+                    "path": "Phi07_scen6_1002/"
+                }
+            ],
+            "datasets": [
+                {
+                    "description": "Phi03_scen4_1001: Slurm batch scheduling output (STDERR)",
+                    "fileFormat": "ERR",
+                    "name": "1001.err",
+                    "path": "Phi03_scen4_1001/1001.err",
+                    "type": "output"
+                },
+                {
+                    "description": "Phi03_scen4_1001: Slurm batch scheduling output (STDOUT)",
+                    "fileFormat": "OUT",
+                    "name": "1001.out",
+                    "path": "Phi03_scen4_1001/1001.out",
+                    "type": "output"
+                },
+                {
+                    "description": "Phi03_scen4_1001: figure (figures_slip)",
+                    "fileFormat": "PNG",
+                    "name": "slip.png",
+                    "path": "Phi03_scen4_1001/figures_slip/slip.png",
+                    "type": "output"
+                },
+                {
+                    "description": "Phi03_scen4_1001: figure (figures_stress)",
+                    "fileFormat": "PNG",
+                    "name": "stress.png",
+                    "path": "Phi03_scen4_1001/figures_stress/stress.png",
+                    "type": "output"
+                },
+                {
+                    "description": "Phi03_scen4_1001: SeisSol material/stress parameters",
+                    "fileFormat": "YAML",
+                    "name": "material.yaml",
+                    "path": "Phi03_scen4_1001/input/material.yaml",
+                    "type": "input"
+                },
+                {
+                    "description": "Phi03_scen4_1001: SeisSol main parameter file",
+                    "fileFormat": "PAR",
+                    "name": "parameters.par",
+                    "path": "Phi03_scen4_1001/input/parameters.par",
+                    "type": "input"
+                },
+                {
+                    "description": "Phi03_scen4_1001: input table (receiver stations)",
+                    "fileFormat": "CSV",
+                    "name": "stations.csv",
+                    "path": "Phi03_scen4_1001/input/stations.csv",
+                    "type": "product"
+                },
+                {
+                    "description": "Phi03_scen4_1001: Slurm batch scheduling script",
+                    "fileFormat": "SH",
+                    "name": "job_Phi03_scen4_1001.sh",
+                    "path": "Phi03_scen4_1001/job_Phi03_scen4_1001.sh",
+                    "type": "input"
+                },
+                {
+                    "description": "Phi03_scen4_1001: mesh",
+                    "fileFormat": "HDF5",
+                    "name": "sumatra.puml.h5",
+                    "path": "Phi03_scen4_1001/mesh/sumatra.puml.h5",
+                    "type": "output"
+                },
+                {
+                    "description": "Phi03_scen4_1001: SeisSol output table",
+                    "fileFormat": "CSV",
+                    "name": "Phi03_scen4_1001-energy.csv",
+                    "path": "Phi03_scen4_1001/output/Phi03_scen4_1001-energy.csv",
+                    "type": "product"
+                },
+                {
+                    "description": "Phi03_scen4_1001: fault output",
+                    "fileFormat": "XDMF",
+                    "name": "Phi03_scen4_1001-fault.xdmf",
+                    "path": "Phi03_scen4_1001/output/Phi03_scen4_1001-fault.xdmf",
+                    "type": "output"
+                },
+                {
+                    "description": "Phi03_scen4_1001: fault output (cell-centered)",
+                    "fileFormat": "HDF5",
+                    "name": "Phi03_scen4_1001-fault_cell.h5",
+                    "path": "Phi03_scen4_1001/output/Phi03_scen4_1001-fault_cell.h5",
+                    "type": "output"
+                },
+                {
+                    "description": "Phi03_scen4_1001: technical output",
+                    "fileFormat": "CSV",
+                    "name": "Phi03_scen4_1001-miniSeissol.csv",
+                    "path": "Phi03_scen4_1001/output/Phi03_scen4_1001-miniSeissol.csv",
+                    "type": "product"
+                },
+                {
+                    "description": "Phi03_scen4_1001: surface output (cell-centered)",
+                    "fileFormat": "HDF5",
+                    "name": "Phi03_scen4_1001-surface_cell.h5",
+                    "path": "Phi03_scen4_1001/output/Phi03_scen4_1001-surface_cell.h5",
+                    "type": "output"
+                },
+                {
+                    "description": "Phi03_scen4_1001: stress field volume output (cell-centered)",
+                    "fileFormat": "HDF5",
+                    "name": "Phi03_scen4_1001_cell.h5",
+                    "path": "Phi03_scen4_1001/output/Phi03_scen4_1001_cell.h5",
+                    "type": "output"
+                },
+                {
+                    "description": "Phi07_scen6_1002: Slurm batch scheduling output (STDERR)",
+                    "fileFormat": "ERR",
+                    "name": "1002.err",
+                    "path": "Phi07_scen6_1002/1002.err",
+                    "type": "output"
+                },
+                {
+                    "description": "Phi07_scen6_1002: Slurm batch scheduling output (STDOUT)",
+                    "fileFormat": "OUT",
+                    "name": "1002.out",
+                    "path": "Phi07_scen6_1002/1002.out",
+                    "type": "output"
+                },
+                {
+                    "description": "Phi07_scen6_1002: figure (figures_slip)",
+                    "fileFormat": "PNG",
+                    "name": "slip.png",
+                    "path": "Phi07_scen6_1002/figures_slip/slip.png",
+                    "type": "output"
+                },
+                {
+                    "description": "Phi07_scen6_1002: figure (figures_stress)",
+                    "fileFormat": "PNG",
+                    "name": "stress.png",
+                    "path": "Phi07_scen6_1002/figures_stress/stress.png",
+                    "type": "output"
+                },
+                {
+                    "description": "Phi07_scen6_1002: SeisSol material/stress parameters",
+                    "fileFormat": "YAML",
+                    "name": "material.yaml",
+                    "path": "Phi07_scen6_1002/input/material.yaml",
+                    "type": "input"
+                },
+                {
+                    "description": "Phi07_scen6_1002: SeisSol main parameter file",
+                    "fileFormat": "PAR",
+                    "name": "parameters.par",
+                    "path": "Phi07_scen6_1002/input/parameters.par",
+                    "type": "input"
+                },
+                {
+                    "description": "Phi07_scen6_1002: input table (receiver stations)",
+                    "fileFormat": "CSV",
+                    "name": "stations.csv",
+                    "path": "Phi07_scen6_1002/input/stations.csv",
+                    "type": "product"
+                },
+                {
+                    "description": "Phi07_scen6_1002: Slurm batch scheduling script",
+                    "fileFormat": "SH",
+                    "name": "job_Phi07_scen6_1002.sh",
+                    "path": "Phi07_scen6_1002/job_Phi07_scen6_1002.sh",
+                    "type": "input"
+                },
+                {
+                    "description": "Phi07_scen6_1002: mesh",
+                    "fileFormat": "HDF5",
+                    "name": "sumatra.puml.h5",
+                    "path": "Phi07_scen6_1002/mesh/sumatra.puml.h5",
+                    "type": "output"
+                },
+                {
+                    "description": "Phi07_scen6_1002: SeisSol output table",
+                    "fileFormat": "CSV",
+                    "name": "Phi07_scen6_1002-energy.csv",
+                    "path": "Phi07_scen6_1002/output/Phi07_scen6_1002-energy.csv",
+                    "type": "product"
+                },
+                {
+                    "description": "Phi07_scen6_1002: fault output",
+                    "fileFormat": "XDMF",
+                    "name": "Phi07_scen6_1002-fault.xdmf",
+                    "path": "Phi07_scen6_1002/output/Phi07_scen6_1002-fault.xdmf",
+                    "type": "output"
+                },
+                {
+                    "description": "Phi07_scen6_1002: fault output (cell-centered)",
+                    "fileFormat": "HDF5",
+                    "name": "Phi07_scen6_1002-fault_cell.h5",
+                    "path": "Phi07_scen6_1002/output/Phi07_scen6_1002-fault_cell.h5",
+                    "type": "output"
+                },
+                {
+                    "description": "Phi07_scen6_1002: technical output",
+                    "fileFormat": "CSV",
+                    "name": "Phi07_scen6_1002-miniSeissol.csv",
+                    "path": "Phi07_scen6_1002/output/Phi07_scen6_1002-miniSeissol.csv",
+                    "type": "product"
+                },
+                {
+                    "description": "Phi07_scen6_1002: surface output (cell-centered)",
+                    "fileFormat": "HDF5",
+                    "name": "Phi07_scen6_1002-surface_cell.h5",
+                    "path": "Phi07_scen6_1002/output/Phi07_scen6_1002-surface_cell.h5",
+                    "type": "output"
+                },
+                {
+                    "description": "Phi07_scen6_1002: stress field volume output (cell-centered)",
+                    "fileFormat": "HDF5",
+                    "name": "Phi07_scen6_1002_cell.h5",
+                    "path": "Phi07_scen6_1002/output/Phi07_scen6_1002_cell.h5",
+                    "type": "output"
+                },
+                {
+                    "description": "Overview of the experiment",
+                    "fileFormat": "MD",
+                    "name": "README.md",
+                    "path": "README.md",
+                    "type": "input"
+                },
+                {
+                    "description": "synth_capcos: Slurm batch scheduling script",
+                    "fileFormat": "SH",
+                    "name": "submit_all.sh",
+                    "path": "submit_all.sh",
+                    "type": "input"
+                },
+                {
+                    "description": "synth_capcos: table in synth_capcos",
+                    "fileFormat": "CSV",
+                    "name": "summary.csv",
+                    "path": "summary.csv",
+                    "type": "product"
+                }
+            ]
+        }
+    ]
+}
