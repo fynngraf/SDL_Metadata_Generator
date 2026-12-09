@@ -24,17 +24,16 @@ description: "Short description."
 author: ["36", "82"]        # IDs from templates/authors.json
 version: "1.0.0"
 
-folders:
-  run1: "Description of run1"
+simulations:
+  "run1": "Description of run1"
 
-extensions:
-  .par:
-    description: "{folder}: SeisSol parameter file"
-    priority: true
+datasets:
+  ".par": "{simulation}: SeisSol parameter file"
+  "*-fault.xdmf": "{simulation}: fault output"
 ```
 
 - `name`, `description`, `author`, `version` are required.
-- `folders`/`extensions`/`folders_fallback`/`filename_keywords` are optional; `{folder}` = top-level run folder name.
+- `simulations`/`datasets` are optional: patterns with `*`, the most precise one wins; `{simulation}` = top-level folder, `{parent}` = folder directly above the file. Put every pattern in quotes. Older READMEs (`folders`, `extensions`, ...) stop with a hint how to convert them — see `README_extended.md`.
 - Optional `coverage:` section sets spatial/temporal coverage, by default on every dataset (`target: all`) — see `README_extended.md`.
 - Only a file named exactly `README.md` is read (no `README` / `README.txt`).
 

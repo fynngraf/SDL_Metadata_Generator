@@ -8,18 +8,13 @@ browsing the raw data (background, related publication, contact person,
 ---
 
 The block below is machine-readable and is used by the SDL Metadata
-Generator to build the experiment's metadata.json. Keep the reserved keys
-(`name`, `description`, `author`, `version`, `folders`, `extensions`,
-`folders_fallback`, `filename_keywords`, `coverage`) intact - only
-add/edit the entries themselves. `name`, `description`, `author` and
-`version` are required; every other top-level key (e.g. `keywords`,
-`path`) is optional and passed through into metadata.json as-is.
-Write `version` in quotes (`"1.10"`, not `1.10`) and do not use `authors`
-or `versions` as keys - the generator builds those itself.
-`folders`, `extensions`, `folders_fallback`, `filename_keywords` and
-`coverage` are all optional - remove any section you don't need. Use
-`{folder}` as a placeholder for the name of the top-level run/model
-folder the file happens to be located under.
+Generator to build the experiment's metadata.json. `name`, `description`,
+`author` and `version` are required; every other top-level key (e.g.
+`keywords`, `path`) is passed through into metadata.json as-is, except the
+optional sections `simulations`, `datasets` and `coverage` - remove any of
+them you don't need. Write `version` in quotes (`"1.10"`, not `1.10`) and
+do not use `authors` or `versions` as keys - the generator builds those
+itself. Put every pattern and description in quotes.
 
 ```yaml
 name: "NewExperiment"
@@ -28,59 +23,40 @@ author: ["36", "82"]
 version: "1.0.0"
 keywords: ["seissol", "example"]
 
-folders:
-  # Description for a top-level run/model folder (used as that folder's
-  # own description), or for a structural folder that repeats identically
-  # under every top-level folder.
-  run1: "Rupture model run1"
-  run2: "Rupture model run2"
-  seissol_param: "{folder}: Input files"
+simulations:
+  # Description of each top-level run/model folder ("*" = any characters).
+  "run1": "Rupture model run1"
+  "run2": "Rupture model run2"
 
-extensions:
-  # Description by file extension (include the leading dot).
-  .sh:
-    description: "{folder}: Slurm batch scheduling script"
-    priority: true
-  .par:
-    description: "{folder}: SeisSol main parameter file"
-    priority: true
-  .yaml:
-    description: "{folder}: Additional SeisSol parameter files"
-    priority: true
-  .xdmf:
-    description: "{folder}: SeisSol xdmf info to use bin data from .h5 files"
-  .h5:
-    description: "{folder}: SeisSol hdf5 file"
-
-folders_fallback:
-  # Description for folders that are NOT top-level run folders and not
-  # listed under "folders" above.
-  Mesh: "Mesh-related output"
-
-filename_keywords:
-  # More specific than "extensions" - distinguishes SeisSol output files
-  # that share the same extension but differ in a keyword in the file
-  # name. SeisSol's naming: Prefix-SlurmID-outputfilename, where
-  # outputfilename is {volume|surface|fault}_{cell|vertex}.h5 or
-  # {volume|surface|fault}.xdmf. A keyword can be one word ("surface") or
-  # several words joined with "_"/"-" ("volume_cell") - a multi-word
-  # keyword only matches where its words are adjacent, in that order, so
-  # "volume_cell" and "volume_vertex" below get different descriptions
-  # even though both contain "volume". List more specific (multi-word)
-  # keywords before the shorter ones they overlap with - list order is
-  # priority order. Note: ".xdmf"/".h5" above must NOT be "priority: true",
-  # otherwise these entries would never be reached.
-  volume_cell: "{folder}: stress field volume output (cell-centered)"
-  volume_vertex: "{folder}: stress field volume output (vertex-centered)"
-  surface_cell: "{folder}: surface output (cell-centered)"
-  surface_vertex: "{folder}: surface output (vertex-centered)"
-  fault_cell: "{folder}: fault output (cell-centered)"
-  fault_vertex: "{folder}: fault output (vertex-centered)"
-  volume: "{folder}: stress field volume output"      # .xdmf variant, no cell/vertex suffix
-  surface: "{folder}: surface output"                  # .xdmf variant
-  fault: "{folder}: fault output"                      # .xdmf variant
-  receiver: "{folder}: receiver output"
-  miniSeissol: "{folder}: technical output"
+datasets:
+  # Description of each file. The key is a pattern for the file name
+  # ("*" = any characters, ".h5" = "*.h5"), optionally with the folder
+  # directly above the file in front ("seissol_param/*"). If several
+  # patterns match, the most precise one (most characters besides "*")
+  # wins - the order of this list does not matter. Note: "seissol_param/*"
+  # is more precise than ".par", so all files in seissol_param/ get
+  # "Input files"; use "seissol_param/*.par" for an exception.
+  # {simulation} = top-level folder, {parent} = folder directly above.
+  ".sh": "{simulation}: Slurm batch scheduling script"
+  ".par": "{simulation}: SeisSol main parameter file"
+  ".yaml": "{simulation}: Additional SeisSol parameter files"
+  ".xdmf": "{simulation}: SeisSol xdmf info to use bin data from .h5 files"
+  ".h5": "{simulation}: SeisSol hdf5 file"
+  "seissol_param/*": "{simulation}: Input files"
+  "Mesh/*": "Mesh-related output"
+  # SeisSol output files that share an extension but differ in the name:
+  # <prefix>_{cell|vertex}.h5 (volume), <prefix>-{surface|fault}_{cell|vertex}.h5,
+  # <prefix>-{surface|fault}.xdmf
+  "*_cell.h5": "{simulation}: stress field volume output (cell-centered)"
+  "*_vertex.h5": "{simulation}: stress field volume output (vertex-centered)"
+  "*-surface_cell.h5": "{simulation}: surface output (cell-centered)"
+  "*-surface_vertex.h5": "{simulation}: surface output (vertex-centered)"
+  "*-fault_cell.h5": "{simulation}: fault output (cell-centered)"
+  "*-fault_vertex.h5": "{simulation}: fault output (vertex-centered)"
+  "*-surface.xdmf": "{simulation}: surface output"
+  "*-fault.xdmf": "{simulation}: fault output"
+  "*-receiver-*": "{simulation}: receiver output"
+  "*-miniSeissol.csv": "{simulation}: technical output"
 
 coverage:
   # Optional spatial/temporal coverage. By default (no "target" given) it
