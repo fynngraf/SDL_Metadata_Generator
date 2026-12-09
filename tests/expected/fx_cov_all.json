@@ -468,7 +468,7 @@
                     }
                 },
                 {
-                    "description": "Phi03_scen4_32829263: SeisSol xdmf output to read hdf5",
+                    "description": "Phi03_scen4_32829263: fault output",
                     "fileFormat": "XDMF",
                     "name": "SumatraPF_Scen4_V_newSS_Phi03_normal-fault.xdmf",
                     "path": "Phi03_scen4_32829263/output_scen4_normal/SumatraPF_Scen4_V_newSS_Phi03_normal-fault.xdmf",
@@ -511,7 +511,7 @@
                     }
                 },
                 {
-                    "description": "Phi03_scen4_32829263: SeisSol hdf5 output",
+                    "description": "Phi03_scen4_32829263: fault output (cell-centered)",
                     "fileFormat": "HDF5",
                     "name": "SumatraPF_Scen4_V_newSS_Phi03_normal-fault_cell.h5",
                     "path": "Phi03_scen4_32829263/output_scen4_normal/SumatraPF_Scen4_V_newSS_Phi03_normal-fault_cell.h5",
@@ -554,7 +554,7 @@
                     }
                 },
                 {
-                    "description": "Phi03_scen4_32829263: SeisSol hdf5 output",
+                    "description": "Phi03_scen4_32829263: fault output (vertex-centered)",
                     "fileFormat": "HDF5",
                     "name": "SumatraPF_Scen4_V_newSS_Phi03_normal-fault_vertex.h5",
                     "path": "Phi03_scen4_32829263/output_scen4_normal/SumatraPF_Scen4_V_newSS_Phi03_normal-fault_vertex.h5",
@@ -640,7 +640,7 @@
                     }
                 },
                 {
-                    "description": "Phi03_scen4_32829263: SeisSol output",
+                    "description": "Phi03_scen4_32829263: technical output",
                     "fileFormat": "CSV",
                     "name": "SumatraPF_Scen4_V_newSS_Phi03_normal-miniSeissol.csv",
                     "path": "Phi03_scen4_32829263/output_scen4_normal/SumatraPF_Scen4_V_newSS_Phi03_normal-miniSeissol.csv",
@@ -683,7 +683,7 @@
                     }
                 },
                 {
-                    "description": "Phi03_scen4_32829263: SeisSol xdmf output to read hdf5",
+                    "description": "Phi03_scen4_32829263: surface output",
                     "fileFormat": "XDMF",
                     "name": "SumatraPF_Scen4_V_newSS_Phi03_normal-surface.xdmf",
                     "path": "Phi03_scen4_32829263/output_scen4_normal/SumatraPF_Scen4_V_newSS_Phi03_normal-surface.xdmf",
@@ -726,7 +726,7 @@
                     }
                 },
                 {
-                    "description": "Phi03_scen4_32829263: SeisSol hdf5 output",
+                    "description": "Phi03_scen4_32829263: surface output (cell-centered)",
                     "fileFormat": "HDF5",
                     "name": "SumatraPF_Scen4_V_newSS_Phi03_normal-surface_cell.h5",
                     "path": "Phi03_scen4_32829263/output_scen4_normal/SumatraPF_Scen4_V_newSS_Phi03_normal-surface_cell.h5",
@@ -769,7 +769,7 @@
                     }
                 },
                 {
-                    "description": "Phi03_scen4_32829263: SeisSol hdf5 output",
+                    "description": "Phi03_scen4_32829263: surface output (vertex-centered)",
                     "fileFormat": "HDF5",
                     "name": "SumatraPF_Scen4_V_newSS_Phi03_normal-surface_vertex.h5",
                     "path": "Phi03_scen4_32829263/output_scen4_normal/SumatraPF_Scen4_V_newSS_Phi03_normal-surface_vertex.h5",
@@ -898,7 +898,7 @@
                     }
                 },
                 {
-                    "description": "Phi03_scen4_32829263: SeisSol hdf5 output",
+                    "description": "Phi03_scen4_32829263: stress field volume output (cell-centered)",
                     "fileFormat": "HDF5",
                     "name": "SumatraPF_Scen4_V_newSS_Phi03_normal_cell.h5",
                     "path": "Phi03_scen4_32829263/output_scen4_normal/SumatraPF_Scen4_V_newSS_Phi03_normal_cell.h5",
@@ -941,7 +941,7 @@
                     }
                 },
                 {
-                    "description": "Phi03_scen4_32829263: SeisSol hdf5 output",
+                    "description": "Phi03_scen4_32829263: stress field volume output (vertex-centered)",
                     "fileFormat": "HDF5",
                     "name": "SumatraPF_Scen4_V_newSS_Phi03_normal_vertex.h5",
                     "path": "Phi03_scen4_32829263/output_scen4_normal/SumatraPF_Scen4_V_newSS_Phi03_normal_vertex.h5",
@@ -1328,7 +1328,7 @@
                     }
                 },
                 {
-                    "description": "Phi03_scen6_32911609: SeisSol xdmf output to read hdf5",
+                    "description": "Phi03_scen6_32911609: fault output",
                     "fileFormat": "XDMF",
                     "name": "SumatraPF_Scen6_V_newSS_Phi03_normal-fault.xdmf",
                     "path": "Phi03_scen6_32911609/output_scen6_normal/SumatraPF_Scen6_V_newSS_Phi03_normal-fault.xdmf",
@@ -1371,7 +1371,7 @@
                     }
                 },
                 {
-                    "description": "Phi03_scen6_32911609: SeisSol hdf5 output",
+                    "description": "Phi03_scen6_32911609: fault output (vertex-centered)",
                     "fileFormat": "HDF5",
                     "name": "SumatraPF_Scen6_V_newSS_Phi03_normal-fault_vertex.h5",
                     "path": "Phi03_scen6_32911609/output_scen6_normal/SumatraPF_Scen6_V_newSS_Phi03_normal-fault_vertex.h5",
@@ -1457,7 +1457,7 @@
                     }
                 },
                 {
-                    "description": "Phi03_scen6_32911609: SeisSol output",
+                    "description": "Phi03_scen6_32911609: technical output",
                     "fileFormat": "CSV",
                     "name": "SumatraPF_Scen6_V_newSS_Phi03_normal-miniSeissol.csv",
                     "path": "Phi03_scen6_32911609/output_scen6_normal/SumatraPF_Scen6_V_newSS_Phi03_normal-miniSeissol.csv",
@@ -1500,7 +1500,7 @@
                     }
                 },
                 {
-                    "description": "Phi03_scen6_32911609: SeisSol xdmf output to read hdf5",
+                    "description": "Phi03_scen6_32911609: surface output",
                     "fileFormat": "XDMF",
                     "name": "SumatraPF_Scen6_V_newSS_Phi03_normal-surface.xdmf",
                     "path": "Phi03_scen6_32911609/output_scen6_normal/SumatraPF_Scen6_V_newSS_Phi03_normal-surface.xdmf",
@@ -1543,7 +1543,7 @@
                     }
                 },
                 {
-                    "description": "Phi03_scen6_32911609: SeisSol hdf5 output",
+                    "description": "Phi03_scen6_32911609: surface output (cell-centered)",
                     "fileFormat": "HDF5",
                     "name": "SumatraPF_Scen6_V_newSS_Phi03_normal-surface_cell.h5",
                     "path": "Phi03_scen6_32911609/output_scen6_normal/SumatraPF_Scen6_V_newSS_Phi03_normal-surface_cell.h5",
@@ -1586,7 +1586,7 @@
                     }
                 },
                 {
-                    "description": "Phi03_scen6_32911609: SeisSol hdf5 output",
+                    "description": "Phi03_scen6_32911609: surface output (vertex-centered)",
                     "fileFormat": "HDF5",
                     "name": "SumatraPF_Scen6_V_newSS_Phi03_normal-surface_vertex.h5",
                     "path": "Phi03_scen6_32911609/output_scen6_normal/SumatraPF_Scen6_V_newSS_Phi03_normal-surface_vertex.h5",
@@ -1715,7 +1715,7 @@
                     }
                 },
                 {
-                    "description": "Phi03_scen6_32911609: SeisSol hdf5 output",
+                    "description": "Phi03_scen6_32911609: stress field volume output (cell-centered)",
                     "fileFormat": "HDF5",
                     "name": "SumatraPF_Scen6_V_newSS_Phi03_normal_cell.h5",
                     "path": "Phi03_scen6_32911609/output_scen6_normal/SumatraPF_Scen6_V_newSS_Phi03_normal_cell.h5",
@@ -1758,7 +1758,7 @@
                     }
                 },
                 {
-                    "description": "Phi03_scen6_32911609: SeisSol hdf5 output",
+                    "description": "Phi03_scen6_32911609: fault output",
                     "fileFormat": "HDF5",
                     "name": "SumatraPF_Scen6_V_newSS_Phi03_normal_new-fault.h5",
                     "path": "Phi03_scen6_32911609/output_scen6_normal/SumatraPF_Scen6_V_newSS_Phi03_normal_new-fault.h5",
@@ -1801,7 +1801,7 @@
                     }
                 },
                 {
-                    "description": "Phi03_scen6_32911609: SeisSol xdmf output to read hdf5",
+                    "description": "Phi03_scen6_32911609: fault output",
                     "fileFormat": "XDMF",
                     "name": "SumatraPF_Scen6_V_newSS_Phi03_normal_new-fault.xdmf",
                     "path": "Phi03_scen6_32911609/output_scen6_normal/SumatraPF_Scen6_V_newSS_Phi03_normal_new-fault.xdmf",
@@ -1844,7 +1844,7 @@
                     }
                 },
                 {
-                    "description": "Phi03_scen6_32911609: SeisSol hdf5 output",
+                    "description": "Phi03_scen6_32911609: stress field volume output (vertex-centered)",
                     "fileFormat": "HDF5",
                     "name": "SumatraPF_Scen6_V_newSS_Phi03_normal_vertex.h5",
                     "path": "Phi03_scen6_32911609/output_scen6_normal/SumatraPF_Scen6_V_newSS_Phi03_normal_vertex.h5",
@@ -2231,7 +2231,7 @@
                     }
                 },
                 {
-                    "description": "Phi07_Scen4_32606199: SeisSol xdmf output to read hdf5",
+                    "description": "Phi07_Scen4_32606199: fault output",
                     "fileFormat": "XDMF",
                     "name": "SumatraPF_Scen4_V_newSS_Phi07_normal-fault.xdmf",
                     "path": "Phi07_Scen4_32606199/output_normal_scen4_32606199/SumatraPF_Scen4_V_newSS_Phi07_normal-fault.xdmf",
@@ -2274,7 +2274,7 @@
                     }
                 },
                 {
-                    "description": "Phi07_Scen4_32606199: SeisSol hdf5 output",
+                    "description": "Phi07_Scen4_32606199: fault output (cell-centered)",
                     "fileFormat": "HDF5",
                     "name": "SumatraPF_Scen4_V_newSS_Phi07_normal-fault_cell.h5",
                     "path": "Phi07_Scen4_32606199/output_normal_scen4_32606199/SumatraPF_Scen4_V_newSS_Phi07_normal-fault_cell.h5",
@@ -2317,7 +2317,7 @@
                     }
                 },
                 {
-                    "description": "Phi07_Scen4_32606199: SeisSol hdf5 output",
+                    "description": "Phi07_Scen4_32606199: fault output (vertex-centered)",
                     "fileFormat": "HDF5",
                     "name": "SumatraPF_Scen4_V_newSS_Phi07_normal-fault_vertex.h5",
                     "path": "Phi07_Scen4_32606199/output_normal_scen4_32606199/SumatraPF_Scen4_V_newSS_Phi07_normal-fault_vertex.h5",
@@ -2403,7 +2403,7 @@
                     }
                 },
                 {
-                    "description": "Phi07_Scen4_32606199: SeisSol output",
+                    "description": "Phi07_Scen4_32606199: technical output",
                     "fileFormat": "CSV",
                     "name": "SumatraPF_Scen4_V_newSS_Phi07_normal-miniSeissol.csv",
                     "path": "Phi07_Scen4_32606199/output_normal_scen4_32606199/SumatraPF_Scen4_V_newSS_Phi07_normal-miniSeissol.csv",
@@ -2446,7 +2446,7 @@
                     }
                 },
                 {
-                    "description": "Phi07_Scen4_32606199: SeisSol xdmf output to read hdf5",
+                    "description": "Phi07_Scen4_32606199: surface output",
                     "fileFormat": "XDMF",
                     "name": "SumatraPF_Scen4_V_newSS_Phi07_normal-surface.xdmf",
                     "path": "Phi07_Scen4_32606199/output_normal_scen4_32606199/SumatraPF_Scen4_V_newSS_Phi07_normal-surface.xdmf",
@@ -2489,7 +2489,7 @@
                     }
                 },
                 {
-                    "description": "Phi07_Scen4_32606199: SeisSol hdf5 output",
+                    "description": "Phi07_Scen4_32606199: surface output (cell-centered)",
                     "fileFormat": "HDF5",
                     "name": "SumatraPF_Scen4_V_newSS_Phi07_normal-surface_cell.h5",
                     "path": "Phi07_Scen4_32606199/output_normal_scen4_32606199/SumatraPF_Scen4_V_newSS_Phi07_normal-surface_cell.h5",
@@ -2532,7 +2532,7 @@
                     }
                 },
                 {
-                    "description": "Phi07_Scen4_32606199: SeisSol hdf5 output",
+                    "description": "Phi07_Scen4_32606199: surface output (vertex-centered)",
                     "fileFormat": "HDF5",
                     "name": "SumatraPF_Scen4_V_newSS_Phi07_normal-surface_vertex.h5",
                     "path": "Phi07_Scen4_32606199/output_normal_scen4_32606199/SumatraPF_Scen4_V_newSS_Phi07_normal-surface_vertex.h5",
@@ -2661,7 +2661,7 @@
                     }
                 },
                 {
-                    "description": "Phi07_Scen4_32606199: SeisSol hdf5 output",
+                    "description": "Phi07_Scen4_32606199: stress field volume output (cell-centered)",
                     "fileFormat": "HDF5",
                     "name": "SumatraPF_Scen4_V_newSS_Phi07_normal_cell.h5",
                     "path": "Phi07_Scen4_32606199/output_normal_scen4_32606199/SumatraPF_Scen4_V_newSS_Phi07_normal_cell.h5",
@@ -2704,7 +2704,7 @@
                     }
                 },
                 {
-                    "description": "Phi07_Scen4_32606199: SeisSol hdf5 output",
+                    "description": "Phi07_Scen4_32606199: stress field volume output (vertex-centered)",
                     "fileFormat": "HDF5",
                     "name": "SumatraPF_Scen4_V_newSS_Phi07_normal_vertex.h5",
                     "path": "Phi07_Scen4_32606199/output_normal_scen4_32606199/SumatraPF_Scen4_V_newSS_Phi07_normal_vertex.h5",
@@ -3091,7 +3091,7 @@
                     }
                 },
                 {
-                    "description": "Phi07_Scen6_32765192: SeisSol xdmf output to read hdf5",
+                    "description": "Phi07_Scen6_32765192: fault output",
                     "fileFormat": "XDMF",
                     "name": "SumatraPF_Scen6_V_newSS_Phi07_normal-fault.xdmf",
                     "path": "Phi07_Scen6_32765192/output_normal_scen6/SumatraPF_Scen6_V_newSS_Phi07_normal-fault.xdmf",
@@ -3134,7 +3134,7 @@
                     }
                 },
                 {
-                    "description": "Phi07_Scen6_32765192: SeisSol hdf5 output",
+                    "description": "Phi07_Scen6_32765192: fault output (cell-centered)",
                     "fileFormat": "HDF5",
                     "name": "SumatraPF_Scen6_V_newSS_Phi07_normal-fault_cell.h5",
                     "path": "Phi07_Scen6_32765192/output_normal_scen6/SumatraPF_Scen6_V_newSS_Phi07_normal-fault_cell.h5",
@@ -3177,7 +3177,7 @@
                     }
                 },
                 {
-                    "description": "Phi07_Scen6_32765192: SeisSol hdf5 output",
+                    "description": "Phi07_Scen6_32765192: fault output (vertex-centered)",
                     "fileFormat": "HDF5",
                     "name": "SumatraPF_Scen6_V_newSS_Phi07_normal-fault_vertex.h5",
                     "path": "Phi07_Scen6_32765192/output_normal_scen6/SumatraPF_Scen6_V_newSS_Phi07_normal-fault_vertex.h5",
@@ -3263,7 +3263,7 @@
                     }
                 },
                 {
-                    "description": "Phi07_Scen6_32765192: SeisSol output",
+                    "description": "Phi07_Scen6_32765192: technical output",
                     "fileFormat": "CSV",
                     "name": "SumatraPF_Scen6_V_newSS_Phi07_normal-miniSeissol.csv",
                     "path": "Phi07_Scen6_32765192/output_normal_scen6/SumatraPF_Scen6_V_newSS_Phi07_normal-miniSeissol.csv",
@@ -3306,7 +3306,7 @@
                     }
                 },
                 {
-                    "description": "Phi07_Scen6_32765192: SeisSol xdmf output to read hdf5",
+                    "description": "Phi07_Scen6_32765192: surface output",
                     "fileFormat": "XDMF",
                     "name": "SumatraPF_Scen6_V_newSS_Phi07_normal-surface.xdmf",
                     "path": "Phi07_Scen6_32765192/output_normal_scen6/SumatraPF_Scen6_V_newSS_Phi07_normal-surface.xdmf",
@@ -3349,7 +3349,7 @@
                     }
                 },
                 {
-                    "description": "Phi07_Scen6_32765192: SeisSol hdf5 output",
+                    "description": "Phi07_Scen6_32765192: surface output (cell-centered)",
                     "fileFormat": "HDF5",
                     "name": "SumatraPF_Scen6_V_newSS_Phi07_normal-surface_cell.h5",
                     "path": "Phi07_Scen6_32765192/output_normal_scen6/SumatraPF_Scen6_V_newSS_Phi07_normal-surface_cell.h5",
@@ -3392,7 +3392,7 @@
                     }
                 },
                 {
-                    "description": "Phi07_Scen6_32765192: SeisSol hdf5 output",
+                    "description": "Phi07_Scen6_32765192: surface output (vertex-centered)",
                     "fileFormat": "HDF5",
                     "name": "SumatraPF_Scen6_V_newSS_Phi07_normal-surface_vertex.h5",
                     "path": "Phi07_Scen6_32765192/output_normal_scen6/SumatraPF_Scen6_V_newSS_Phi07_normal-surface_vertex.h5",
@@ -3521,7 +3521,7 @@
                     }
                 },
                 {
-                    "description": "Phi07_Scen6_32765192: SeisSol hdf5 output",
+                    "description": "Phi07_Scen6_32765192: stress field volume output (cell-centered)",
                     "fileFormat": "HDF5",
                     "name": "SumatraPF_Scen6_V_newSS_Phi07_normal_cell.h5",
                     "path": "Phi07_Scen6_32765192/output_normal_scen6/SumatraPF_Scen6_V_newSS_Phi07_normal_cell.h5",
@@ -3564,7 +3564,7 @@
                     }
                 },
                 {
-                    "description": "Phi07_Scen6_32765192: SeisSol hdf5 output",
+                    "description": "Phi07_Scen6_32765192: stress field volume output (vertex-centered)",
                     "fileFormat": "HDF5",
                     "name": "SumatraPF_Scen6_V_newSS_Phi07_normal_vertex.h5",
                     "path": "Phi07_Scen6_32765192/output_normal_scen6/SumatraPF_Scen6_V_newSS_Phi07_normal_vertex.h5",

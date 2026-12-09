@@ -26,10 +26,10 @@ For one experiment directory, the generator:
    (input / output / product / input_parameter) for each file via
    `templates/file_format_map.json`, `templates/file_type_map.json` and
    `templates/file_type_path_map.json`.
-5. Assigns descriptions to simulations/datasets from the `folders`,
-   `extensions`, `filename_keywords` and `folders_fallback` sections of
-   the same YAML block; falls back to a generic description if a
-   file/folder isn't covered.
+5. Assigns descriptions to simulations/datasets from the `simulations`
+   and `datasets` sections of the same YAML block (patterns; the most
+   precise one wins); falls back to a generic description if no pattern
+   matches.
 6. Attaches the optional spatial/temporal `coverage` from the same YAML
    block to the datasets (see "Coverage" below).
 7. Builds the complete metadata as one Python dictionary and writes it
@@ -112,16 +112,13 @@ author: ["36", "82"]
 version: "1.0.0"
 keywords: ["seissol", "example"]
 
-folders:
-  run1: "Rupture model run1"
+simulations:
+  "run1": "Rupture model run1"
 
-extensions:
-  .par:
-    description: "{folder}: SeisSol main parameter file"
-    priority: true
-
-folders_fallback:
-  Mesh: "Mesh-related output"
+datasets:
+  ".par": "{simulation}: SeisSol main parameter file"
+  "*-fault.xdmf": "{simulation}: fault output"
+  "Mesh/*": "Mesh-related output"
 ```
 
 - `name`, `description`, `author`, `version` are **required** — the
@@ -136,8 +133,8 @@ folders_fallback:
 - `authors` and `versions` must **not** be used as keys: the generator
   builds these fields itself and stops with an error if the README
   contains them.
-- `folders`, `extensions`, `folders_fallback`, `filename_keywords` are all
-  optional; see "Descriptions" below for how they're matched.
+- `simulations` and `datasets` are optional; see "Descriptions" below for
+  how they're matched.
 - `coverage` is optional; see "Coverage" below.
 
 ## Authors
@@ -182,43 +179,87 @@ again.
 
 ## Descriptions
 
-`folders`, `extensions`, `filename_keywords` and `folders_fallback`
-control the `description` field of generated simulation/dataset entries.
-Lookup order for a file:
+`simulations` and `datasets` set the `description` field of the
+generated simulation and dataset entries. Both are lists of
+`"pattern": "description"`:
 
-1. `extensions[".ext"]` **if** written as `{description: ..., priority: true}`
-2. `filename_keywords` — the first keyword (in the order listed) that
-   occurs in the file name
-3. `folders[<exact parent folder name>]`
-4. `extensions[".ext"]` (non-priority form, i.e. a plain string)
-5. `folders_fallback[<exact parent folder name>]`
-6. generic fallback: `"Description of <file_name>"`
+```yaml
+simulations:
+  "run*": "Rupture model {simulation}"
+datasets:
+  ".h5": "{simulation}: SeisSol hdf5 output"
+  "*_cell.h5": "{simulation}: volume output (cell-centered)"
+  "*-surface_cell.h5": "{simulation}: surface output (cell-centered)"
+  ".csv": "{simulation}: SeisSol output"
+  "output/*.csv": "{simulation}: result table"
+  "seissol_param/*": "{simulation}: input files"
+  "README.md": "Overview of the experiment"
+```
 
-Files directly in the experiment folder (e.g. `README.md`) have no parent
-folder inside the experiment, so steps 3 and 5 are skipped for them — a
-`folders` entry named like the experiment folder does not apply to them.
+**Patterns**
 
-**`filename_keywords`** distinguish files that share an extension, e.g.
-SeisSol's `…-volume_cell.h5` and `…-surface_cell.h5`. The file name
-(without extension) is split into words at `_` and `-`; a keyword matches
-if its own words appear there **next to each other and in the same
-order** (case-insensitive). `volume_cell` therefore matches
-`…-volume_cell.h5` but not `…-volume_vertex.h5`. List more specific
-(multi-word) keywords before the shorter ones they overlap with — the
-first match wins. An `extensions` entry with `priority: true` wins over
-any keyword, so `.h5`/`.xdmf` must not be marked as priority if keywords
-should apply to them.
+- `*` stands for any characters (also none). It is the only wildcard —
+  `?` and `[...]` are ordinary characters. Upper/lower case is ignored.
+- `simulations`: matched against the name of a top-level folder.
+- `datasets`: matched against the **file name**, at any folder depth.
+  `<folder>/<file>` additionally requires the folder **directly above**
+  the file to match (`output/*.csv`). Only this one folder can be given,
+  no longer paths. Such a pattern never matches files directly in the
+  experiment folder (e.g. `README.md`).
+- `.h5` (starts with `.`, no `*`) is short for `*.h5`; longer extensions
+  work too (`.tar.gz`).
+- Without `*`, a pattern is an exact name (`README.md`, `run1`).
 
-For simulations (top-level folders), only `folders` is checked; unmatched
-folders fall back to `"Description of <folder_name>"`.
+**Which description wins:** the **most precise** pattern — the one with
+the most fixed characters (`*` and `/` not counted). On a tie, the one
+listed first; otherwise the order in the README does not matter. If no
+pattern matches, the description is `Description of <name>`.
 
-The placeholder `{folder}` in any description is replaced with the
-**top-level** run/model folder name the file is located under (not the
-file's direct parent folder if it's nested deeper). For files directly in
-the experiment folder, which are not inside a run folder, the experiment
-folder's own name is used: with `.sh: "{folder}: Slurm batch scheduling
-script"`, `run1/job.sh` gets `run1: Slurm ...` and a `submit.sh` next to
-the README gets `<experiment folder>: Slurm ...`.
+Example for `run1/output/run-surface_cell.h5` with the patterns above:
+
+| Pattern             | Fixed characters |          |
+|---------------------|------------------|----------|
+| `.h5`               | 3                |          |
+| `*_cell.h5`         | 8                |          |
+| `*-surface_cell.h5` | 16               | **wins** |
+
+A folder pattern competes in the same way: `seissol_param/*` (13) wins
+over `.par` (4), so every file in `seissol_param/` gets its description.
+For an exception inside that folder, write a more precise pattern
+(`seissol_param/*.par`). With `--debug`, the log shows for every file
+which pattern decided its description.
+
+**Placeholders** in a description:
+
+| Placeholder    | file `run1/output/a.h5` | file `submit.sh` in the experiment folder | simulation `run1` |
+|----------------|-------------------------|-------------------------------------------|-------------------|
+| `{simulation}` | `run1`                  | name of the experiment folder             | `run1`            |
+| `{parent}`     | `output`                | name of the experiment folder             | `run1`            |
+
+Other text in `{}` stays as it is.
+
+**Quotes:** put every pattern and description in quotes. It is required
+for patterns starting with `*` — yaml otherwise reads them as an alias,
+and the run stops with `... line N: ... - patterns starting with "*" must
+be quoted` — and for descriptions starting with `{`.
+
+### Converting an older README
+
+Earlier versions used other sections. A README that still uses them
+stops the run with a one-line error that says how to convert it:
+
+| Old                                       | New                                                                   |
+|-------------------------------------------|-----------------------------------------------------------------------|
+| `extensions:`                             | `datasets:` — the extension keys (`.h5`) stay valid                   |
+| `{description: ..., priority: true}`      | only the text — `priority` is gone, the most precise pattern wins     |
+| `folders:` entries for top-level folders  | `simulations:`                                                        |
+| other `folders:` / `folders_fallback:`    | `datasets:` as `"<folder>/*"`                                         |
+| `filename_keywords:`                      | patterns in `datasets:`, e.g. `surface_cell` → `"*-surface_cell.h5"`  |
+| `{folder}`                                | `{simulation}` (same meaning)                                         |
+
+Then run once with `--debug` and check in the log that every file got
+the intended pattern — a folder pattern may now win over an extension
+that used to have `priority: true`.
 
 ## Coverage
 
@@ -396,7 +437,8 @@ The script uses Python's `logging` module instead of plain `print()`.
   on the console — the normal status output.
 - **With `--debug`**:
   - `DEBUG`-level messages are shown too (per-file/per-simulation detail,
-    which rule decided a `file_type`, etc.).
+    which rule decided a `file_type`, which pattern decided a
+    description, etc.).
   - The same log output is additionally written to
     `logs/<exp_id>_run.log` (UTF-8, overwritten on every run — no
     history is kept across runs).
@@ -491,6 +533,9 @@ the command.)
 - `tests/test_authors_version.py`, `tests/test_file_classification.py`,
   `tests/test_coverage.py` — single functions (author IDs, version, file
   type/format, hidden files, coverage input).
+- `tests/test_descriptions.py` — description patterns (`simulations` /
+  `datasets`, most precise pattern wins, placeholders, errors for old
+  README sections).
 - `tests/test_structure.py` — the single steps of a run (collecting
   files and folders, building simulations, preparing coverage).
 - `tests/test_command_line.py` — the generator run as a command, like a
