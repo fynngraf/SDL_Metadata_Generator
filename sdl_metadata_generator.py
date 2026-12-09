@@ -425,13 +425,12 @@ def build_datasets(files: list[Path], exp_id: str, descriptions: dict, tables: T
         # full relative path including the file name, e.g. "J1/seissol_param/job.sh"
         # or "README.md" for files directly in the experiment folder
         dataset_path = relative_path.as_posix()
-        # top-level folder the file lives under (e.g. "J1"), used for the
-        # "{folder}" placeholder in descriptions; None for files directly in
-        # the experiment folder
+        # top-level folder the file lives under (e.g. "J1"); None for files
+        # directly in the experiment folder
         top_level_name = relative_path.parts[0] if len(relative_path.parts) > 1 else None
-        # immediate parent folder, used for "folders"/"folders_fallback" in the
-        # README; None for files directly in the experiment folder - they have
-        # no parent folder inside the experiment (review item C8)
+        # folder directly above the file, for "<folder>/<file>" patterns in
+        # "datasets:"; None for files directly in the experiment folder - they
+        # have no parent folder inside the experiment (review item C8)
         folder_name = relative_path.parent.name or None
 
         file_format = get_file_format(file_name, tables.format_map, tables.unknown_formats)
@@ -443,11 +442,16 @@ def build_datasets(files: list[Path], exp_id: str, descriptions: dict, tables: T
             path_type_map=tables.path_type_map,
             unknown_extensions=tables.unknown_types,
         )
-        # "{folder}" in a description is replaced with the run folder; files
-        # directly in the experiment folder have none, so the experiment
-        # folder's name is used instead (otherwise "{folder}" would stay as text)
-        placeholder_name = top_level_name or exp_id
-        description = get_dataset_description(descriptions, file_name, folder_name, placeholder_name)
+        # "{simulation}" / "{parent}" in a description: files directly in the
+        # experiment folder have neither, so the experiment folder's name is
+        # used instead (otherwise the placeholder would stay as text)
+        description = get_dataset_description(
+            descriptions,
+            file_name,
+            parent_folder=folder_name,
+            simulation_name=top_level_name or exp_id,
+            parent_name=folder_name or exp_id,
+        )
 
         datasets.append(build_dataset(
             file_name, dataset_path, file_format, file_type, description, coverage.coverage_for(dataset_path)

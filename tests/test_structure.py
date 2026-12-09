@@ -4,6 +4,7 @@ Review step 7, part 2b: the single steps of a run, tested on their own
 """
 from pathlib import Path
 
+from readme_description_lookup import extract_descriptions
 from sdl_metadata_generator import CoveragePlan, build_simulations, collect_items, prepare_coverage
 
 
@@ -26,7 +27,7 @@ def test_collect_items(tmp_path):
 
 def test_build_simulations_takes_dataset_paths_from_datasets():
     datasets = [{"path": p} for p in ["J1/b.par", "J1/output/a.h5", "J10/c.par", "README.md"]]
-    descriptions = {"folders": {"J1": "first run"}}
+    descriptions = extract_descriptions({"simulations": {"J1": "first run"}})
 
     simulations = build_simulations([Path("J1"), Path("J10"), Path("EmptyRun")], datasets, descriptions)
 

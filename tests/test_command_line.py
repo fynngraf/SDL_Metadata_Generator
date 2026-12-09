@@ -160,10 +160,10 @@ def test_missing_authors_table_stops_the_run(experiment, tmp_path):
     assert "ERROR: Authors table not found" in result.stderr
 
 
-def test_files_in_experiment_folder_ignore_folders_entry_with_experiment_name(experiment, tmp_path):
-    # C8: a "folders" entry named like the experiment folder must not apply to
-    # files directly in the experiment folder (they have no parent folder)
-    replace_readme_line(experiment / "README.md", "folders:", 'folders:\n  exp: "must not be used"')
+def test_files_in_experiment_folder_ignore_folder_patterns(experiment, tmp_path):
+    # C8: a "<folder>/*" pattern named like the experiment folder must not apply
+    # to files directly in the experiment folder (they have no parent folder)
+    replace_readme_line(experiment / "README.md", "datasets:", 'datasets:\n  "exp/*": "must not be used"')
     result = run_generator("--path", experiment, "--output_dir", tmp_path / "out")
     assert result.returncode == 0, result.stderr
     datasets = read_output(tmp_path / "out" / "exp_metadata.json")["versions"][0]["datasets"]
@@ -171,9 +171,9 @@ def test_files_in_experiment_folder_ignore_folders_entry_with_experiment_name(ex
     assert readme["description"] == "Description of README.md"
 
 
-def test_folder_placeholder_for_files_in_experiment_folder(experiment, tmp_path):
-    # "{folder}" is the run folder; files directly in the experiment folder
-    # get the experiment folder's name instead of a literal "{folder}"
+def test_simulation_placeholder_for_files_in_experiment_folder(experiment, tmp_path):
+    # "{simulation}" is the top-level folder; files directly in the experiment
+    # folder get the experiment folder's name instead of a literal "{simulation}"
     (experiment / "submit.sh").touch()
     result = run_generator("--path", experiment, "--output_dir", tmp_path / "out")
     assert result.returncode == 0, result.stderr
@@ -181,3 +181,11 @@ def test_folder_placeholder_for_files_in_experiment_folder(experiment, tmp_path)
     assert datasets["submit.sh"]["description"] == "exp: Slurm batch scheduling script"
     run_scripts = [d for p, d in datasets.items() if p.startswith("Phi03_scen4_32829263/") and p.endswith(".sh")]
     assert run_scripts and run_scripts[0]["description"] == "Phi03_scen4_32829263: Slurm batch scheduling script"
+
+
+def test_old_readme_sections_stop_the_run(experiment, tmp_path):
+    replace_readme_line(experiment / "README.md", "datasets:", "extensions:")
+    result = run_generator("--path", experiment, "--output_dir", tmp_path / "out")
+    assert result.returncode == 1
+    assert 'ERROR: README uses description sections that no longer exist: "extensions:"' in result.stderr
+    assert not (tmp_path / "out" / "exp_metadata.json").exists()

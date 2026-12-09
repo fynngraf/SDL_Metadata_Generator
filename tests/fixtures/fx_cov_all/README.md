@@ -42,16 +42,10 @@ License:
 ---
 
 The block below is machine-readable and is used by the SDL Metadata
-Generator to build the experiment's metadata.json. Keep the reserved keys
-(`name`, `description`, `author`, `version`, `folders`, `extensions`,
-`folders_fallback`, `filename_keywords`, `coverage`) intact - only
-add/edit the entries themselves. `name`, `description`, `author` and
-`version` are required; every other top-level key (e.g. `keywords`,
-`path`) is optional and passed through into metadata.json as-is.
-`folders`, `extensions`, `folders_fallback`, `filename_keywords` and
-`coverage` are all optional - remove any section you don't need. Use
-`{folder}` as a placeholder for the name of the top-level run/model
-folder the file happens to be located under.
+Generator to build the experiment's metadata.json. `name`, `description`,
+`author` and `version` are required; every other top-level key (e.g.
+`keywords`, `path`) is passed through into metadata.json as-is, except the
+optional sections `simulations`, `datasets` and `coverage`.
 
 ```yaml
 name: "TA_CapCosSC-HPC"
@@ -60,72 +54,38 @@ author: ["68", "81", "36", "82"]
 version: "1.0.0"
 keywords: ["seissol", "geo-inquire", "ta", "capcossc-hpc", "leonardo", "numerical simulation"]
 
-folders:
-  # Description for a top-level run/model folder (used as that folder's
-  # own description), or for a structural folder that repeats identically
-  # under every top-level folder.
-  Phi03_scen4_32829263: "Simulation Results for Scenario4 with Phi03"
-  Phi03_scen6_32911609: "Simulation Results for Scenario6 with Phi03"
-  Phi07_Scen4_32606199: "Simulation Results for Scenario4 with Phi07"
-  Phi07_Scen6_32765192: "Simulation Results for Scenario6 with Phi07"
+simulations:
+  # description of each top-level folder (patterns with "*" allowed)
+  "Phi03_scen4_32829263": "Simulation Results for Scenario4 with Phi03"
+  "Phi03_scen6_32911609": "Simulation Results for Scenario6 with Phi03"
+  "Phi07_Scen4_32606199": "Simulation Results for Scenario4 with Phi07"
+  "Phi07_Scen6_32765192": "Simulation Results for Scenario6 with Phi07"
 
-extensions:
-  # Description by file extension (include the leading dot).
-  .sh:
-      description:  "{folder}: Slurm batch scheduling script"
-      priority: true
-  .err:
-    description: "{folder}: Slurm batch scheduling output (STDERR)"
-    priority: true
-  .out:
-    description: "{folder}: Slurm batch scheduling output (STDOUT)"
-    priority: true
-  .par: 
-    description: "{folder}: SeisSol main parameter file (draws in .yaml files)"
-    priority: true
-  .yaml:
-    description: "{folder}: Additional SeisSol parameter files"
-    priority: true
-  .xdmf:
-    description: "{folder}: SeisSol xdmf output to read hdf5"
-    priority: true
-  .h5:
-    description: "{folder}: SeisSol hdf5 output"
-    priority: true
-  # CSV here are all output files!
-  .csv:
-    description: "{folder}: SeisSol output"
-    priority: true
+datasets:
+  # description of each file - the most precise matching pattern wins,
+  # so ".h5" is only used for .h5 files no longer pattern below matches
+  ".sh": "{simulation}: Slurm batch scheduling script"
+  ".err": "{simulation}: Slurm batch scheduling output (STDERR)"
+  ".out": "{simulation}: Slurm batch scheduling output (STDOUT)"
+  ".par": "{simulation}: SeisSol main parameter file (draws in .yaml files)"
+  ".yaml": "{simulation}: Additional SeisSol parameter files"
+  ".xdmf": "{simulation}: SeisSol xdmf output to read hdf5"
+  ".h5": "{simulation}: SeisSol hdf5 output"
+  ".csv": "{simulation}: SeisSol output"
+  # SeisSol output: <prefix>_{cell|vertex}.h5 (volume),
+  # <prefix>-{surface|fault}_{cell|vertex}.h5, <prefix>-{surface|fault}.xdmf
+  "*_cell.h5": "{simulation}: stress field volume output (cell-centered)"
+  "*_vertex.h5": "{simulation}: stress field volume output (vertex-centered)"
+  "*-surface_cell.h5": "{simulation}: surface output (cell-centered)"
+  "*-surface_vertex.h5": "{simulation}: surface output (vertex-centered)"
+  "*-fault_cell.h5": "{simulation}: fault output (cell-centered)"
+  "*-fault_vertex.h5": "{simulation}: fault output (vertex-centered)"
+  "*-fault.h5": "{simulation}: fault output"
+  "*-surface.xdmf": "{simulation}: surface output"
+  "*-fault.xdmf": "{simulation}: fault output"
+  "*-receiver-*": "{simulation}: receiver output"
+  "*-miniSeissol.csv": "{simulation}: technical output"
 
-folders_fallback:
-  # Description for folders that are NOT top-level run folders and not
-  # listed under "folders" above.
-  Mesh: "Mesh-related output"
-
-filename_keywords:
-  # More specific than "extensions" - distinguishes SeisSol output files
-  # that share the same extension but differ in a keyword in the file
-  # name. SeisSol's naming: Prefix-SlurmID-outputfilename, where
-  # outputfilename is {volume|surface|fault}_{cell|vertex}.h5 or
-  # {volume|surface|fault}.xdmf. A keyword can be one word ("surface") or
-  # several words joined with "_"/"-" ("volume_cell") - a multi-word
-  # keyword only matches where its words are adjacent, in that order, so
-  # "volume_cell" and "volume_vertex" below get different descriptions
-  # even though both contain "volume". List more specific (multi-word)
-  # keywords before the shorter ones they overlap with - list order is
-  # priority order. Note: ".xdmf"/".h5" above must NOT be "priority: true",
-  # otherwise these entries would never be reached.
-  volume_cell: "{folder}: stress field volume output (cell-centered)"
-  volume_vertex: "{folder}: stress field volume output (vertex-centered)"
-  surface_cell: "{folder}: surface output (cell-centered)"
-  surface_vertex: "{folder}: surface output (vertex-centered)"
-  fault_cell: "{folder}: fault output (cell-centered)"
-  fault_vertex: "{folder}: fault output (vertex-centered)"
-  volume: "{folder}: stress field volume output"      # .xdmf variant, no cell/vertex suffix
-  surface: "{folder}: surface output"                  # .xdmf variant
-  fault: "{folder}: fault output"                      # .xdmf variant
-  receiver: "{folder}: receiver output"
-  miniSeissol: "{folder}: technical output"
 
 coverage:
   temporal: {start: 2004-12-26, end: 2004-12-26}

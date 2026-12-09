@@ -1,87 +1,89 @@
 """
 readme_description_lookup.py
 
-Parses a single YAML block embedded in an experiment's README file. That
-block is the sole source of both the experiment's metadata (name,
-description, author, version, and any additional pass-through fields such
-as "path") and the description assignments for its simulations/datasets.
+Reads the single ```yaml block of an experiment's README.md. That block is
+the only source of the experiment's metadata (name, description, author,
+version and any other field, which is passed through into metadata.json)
+and of the descriptions of its simulations and datasets:
 
-The README stays a normal, freely readable text/markdown file for humans.
-Only a single fenced ```yaml ... ``` block within it is parsed by this
-script. Expected structure of that block:
+    simulations:
+      "<folder pattern>": "<description>"
+    datasets:
+      "<file pattern>": "<description>"
+      "<folder pattern>/<file pattern>": "<description>"
 
-    name: <experiment name>
-    description: <experiment description>
-    author: [<author id>, <author id>, ...]
-    version: <experiment version>
-    path: <optional pass-through field, e.g. relative sdl path>
-    ...                       # any other pass-through field
-    folders:
-      <folder_name>: <description, optionally containing {folder}>
-      ...
-    extensions:
-      <.ext>: <description, optionally containing {folder}>
-      # OR, to make this extension take precedence over "folders":
-      <.ext>:
-        description: <description, optionally containing {folder}>
-        priority: true
-      ...
-    folders_fallback:
-      <folder_name>: <description>
-      ...
-    filename_keywords:
-      <keyword>: <description, optionally containing {folder}>
-      ...
+Patterns
+- "*" is the only wildcard (any characters, also none); everything else is
+  taken literally. Upper/lower case does not matter.
+- "simulations": matched against the name of a top-level folder.
+- "datasets": matched against the file name, in any folder depth. With
+  "<folder pattern>/" in front, the folder directly above the file must
+  match as well - only that one folder, no longer paths. Such a pattern
+  never matches files directly in the experiment folder.
+- A file pattern starting with "." and without "*" is short for "*<ext>":
+  ".h5" = "*.h5", ".tar.gz" = "*.tar.gz".
 
-"folders", "extensions", "folders_fallback" and "filename_keywords" are
-reserved for dataset/simulation descriptions; every other top-level key is
-treated as experiment metadata and passed through into metadata.json.
+Which description wins
+If several patterns match, the most precise one wins: the one with the
+most fixed characters ("*" and "/" not counted). On a tie the one listed
+first wins. If no pattern matches: "Description of <name>".
+    ".h5"                 3 fixed characters
+    "output/*"            6
+    "*_cell.h5"           8
+    "*-surface_cell.h5"  16  -> wins for "run-surface_cell.h5" in "output/"
 
-Priority order:
-1. "extensions" entries marked "priority: true" - always wins
-2. "filename_keywords"   - a keyword (one word, e.g. "surface", or several
-                            words joined with "_"/"-", e.g. "volume_cell")
-                            found as a contiguous run of tokens in the file
-                            name (split on "_"/"-", matched case-insensitively),
-                            checked in the order the keywords are listed -
-                            the first one found wins
-3. "folders"             - exact immediate parent folder name
-4. "extensions"          - file extension (non-priority)
-5. "folders_fallback"    - exact immediate parent folder name (second chance)
-6. generic fallback description
+Placeholders in a description
+- "{simulation}": the top-level folder the file is in (for files directly
+  in the experiment folder: the experiment folder's name)
+- "{parent}": the folder directly above the file (for files directly in
+  the experiment folder: the experiment folder's name)
+For a simulation both are its own name. Other text in {} stays as it is.
 
-"filename_keywords" exists for file names where the extension and folder
-alone can't tell datasets apart, e.g. SeisSol output files that only differ
-in a keyword placed right before the extension:
-    run-volume_cell.h5    -> "volume_cell"   (not "volume" or "cell" alone)
-    run-volume_vertex.h5  -> "volume_vertex" (different description than
-                              "volume_cell", even though both contain "volume")
-    run-surface.xdmf      -> "surface"       (single-word keyword, no cell/vertex suffix)
-A multi-word keyword (joined with "_"/"-") only matches where its words
-appear immediately adjacent and in that order; a single-word keyword
-matches that one token anywhere. List more specific keywords (longer/
-multi-word, or ones that should win over a shorter keyword they overlap
-with) before more generic ones - list order is priority order, since a
-file name can match more than one configured keyword.
+YAML: patterns starting with "*" must be quoted ("*-fault.xdmf"), otherwise
+YAML reads them as an alias. Descriptions starting with "{" must be quoted
+as well.
 
-The placeholder "{folder}" in a description is replaced with the top-level
-folder name (e.g. "J1") if one is provided.
+Older READMEs ("extensions", "folders", "folders_fallback",
+"filename_keywords", "priority", "{folder}") stop the run with a hint how
+to convert them - see README_extended.md.
 """
 
+import logging
 import re
-import yaml
+from dataclasses import dataclass
 from pathlib import Path
 
+import yaml
+
+logger = logging.getLogger(__name__)
+
 YAML_BLOCK_PATTERN = re.compile(r"```yaml\s*\n(.*?)```", re.DOTALL)
-"""
-Keys with dedicated handling elsewhere - excluded from extract_meta()'s 
-generic pass-through so they don't leak into metadata.json as raw top-level 
-fields. "coverage" is handled separately by coverage_lookup.py.
 
-"""
-DESCRIPTION_KEYS = {"folders", "extensions", "folders_fallback", "filename_keywords", "coverage"}
+# Keys with dedicated handling - excluded from extract_meta()'s generic
+# pass-through so they don't end up in metadata.json as raw fields.
+# "coverage" is handled by coverage_lookup.py.
+DESCRIPTION_KEYS = {"simulations", "datasets", "coverage"}
 
-FILENAME_TOKEN_PATTERN = re.compile(r"[_-]")
+# sections of older README versions, and how to convert them
+OLD_SECTIONS = {
+    "extensions": 'rename it to "datasets:" (the patterns stay valid)',
+    "folders": 'move top-level folders to "simulations:", other folders to "datasets:" as "<folder>/*"',
+    "folders_fallback": 'move its folders to "datasets:" as "<folder>/*"',
+    "filename_keywords": 'write the keywords as patterns under "datasets:", e.g. "*-surface.xdmf"',
+}
+
+QUOTE_HINT = 'patterns starting with "*" must be quoted, e.g. "*-fault.xdmf"'
+
+
+@dataclass(frozen=True)
+class Pattern:
+    """One compiled "pattern": "description" entry of "simulations"/"datasets"."""
+    key: str                    # as written in the README, for the log
+    description: str
+    name: re.Pattern            # file name (datasets) or folder name (simulations)
+    folder: re.Pattern | None   # folder directly above the file, if given
+    precision: int              # fixed characters - the most precise match wins
+
 
 def load_readme_yaml(readme_path: str) -> dict:
     """
@@ -89,7 +91,7 @@ def load_readme_yaml(readme_path: str) -> dict:
     its first fenced ```yaml ... ``` block (raw dict, meta fields and
     description keys mixed together). Raises FileNotFoundError / ValueError
     if the README, the yaml block, or the parsed content is invalid - the
-    README is now the only source of experiment metadata, so there is no
+    README is the only source of experiment metadata, so there is no
     generic fallback to silently continue with.
     """
     path = Path(readme_path)
@@ -101,10 +103,13 @@ def load_readme_yaml(readme_path: str) -> dict:
     if not match:
         raise ValueError(f"No ```yaml block found in {readme_path}")
 
+    block = match.group(1)
     try:
-        data = yaml.safe_load(match.group(1)) or {}
-    except yaml.YAMLError as e:
-        raise ValueError(f"Could not parse yaml block in {readme_path}: {e}")
+        data = yaml.safe_load(block) or {}
+    except yaml.YAMLError as error:
+        # line number of the yaml block's first line inside the README
+        first_line = text.count("\n", 0, match.start(1)) + 1
+        raise ValueError(_yaml_error_message(error, block, readme_path, first_line)) from error
 
     if not isinstance(data, dict):
         raise ValueError(
@@ -115,118 +120,134 @@ def load_readme_yaml(readme_path: str) -> dict:
     return data
 
 
+def _yaml_error_message(error: yaml.YAMLError, block: str, readme_path: str, first_line: int) -> str:
+    """
+    One readable line for a yaml error, with the line number in the README
+    and - for an unquoted pattern starting with "*" - a hint to quote it.
+    """
+    problem = getattr(error, "problem", None) or "invalid yaml"
+    mark = getattr(error, "problem_mark", None)
+    if mark is None:
+        return f"Could not parse yaml block in {readme_path}: {problem}"
+
+    message = f"Could not parse yaml block in {readme_path}, line {first_line + mark.line}: {problem}"
+    lines = block.splitlines()
+    if mark.line < len(lines) and lines[mark.line].lstrip().startswith("*"):
+        message += f" - {QUOTE_HINT}"
+    return message
+
+
 def extract_meta(data: dict) -> dict:
     """Everything in the yaml block except the reserved description keys is experiment metadata."""
     return {k: v for k, v in data.items() if k not in DESCRIPTION_KEYS}
 
 
 def extract_descriptions(data: dict) -> dict:
-    """The reserved description keys, defaulting missing ones to empty dicts."""
+    """
+    Checks the "simulations" and "datasets" sections and compiles their
+    patterns once per run. Raises ValueError for sections or values of
+    older README versions, with a hint how to convert them.
+    """
+    old_sections = [key for key in OLD_SECTIONS if key in data]
+    if old_sections:
+        hints = "; ".join(f'"{key}:" - {OLD_SECTIONS[key]}' for key in old_sections)
+        raise ValueError(f"README uses description sections that no longer exist: {hints} (see README_extended.md)")
+
     return {
-        "folders": data.get("folders", {}) or {},
-        "extensions": data.get("extensions", {}) or {},
-        "folders_fallback": data.get("folders_fallback", {}) or {},
-        "filename_keywords": data.get("filename_keywords", {}) or {},
+        "simulations": _compile_section(data, "simulations", for_datasets=False),
+        "datasets": _compile_section(data, "datasets", for_datasets=True),
     }
 
 
-def _apply_placeholder(text: str, top_level_name: str | None) -> str:
-    if top_level_name:
-        return text.replace("{folder}", top_level_name)
-    return text
+def _compile_section(data: dict, section: str, for_datasets: bool) -> list[Pattern]:
+    entries = data.get(section) or {}
+    if not isinstance(entries, dict):
+        raise ValueError(f'"{section}:" must contain "pattern": "description" entries')
+    return [_compile_pattern(section, str(key).strip(), text, for_datasets) for key, text in entries.items()]
 
 
-def _normalize_extension_entry(entry) -> tuple[str, bool]:
-    """
-    Normalizes an "extensions" entry into (description_text, is_priority).
-    Accepts both the short form (plain string, priority=False) and the
-    long form ({"description": ..., "priority": true/false}).
-    """
-    if isinstance(entry, dict):
-        return entry.get("description", ""), bool(entry.get("priority", False))
-    return entry, False
+def _compile_pattern(section: str, key: str, description, for_datasets: bool) -> Pattern:
+    where = f'"{key}" in "{section}:"'
+    if not isinstance(description, str):
+        hint = ' - "priority" no longer exists, the most precise pattern wins' if isinstance(description, dict) else ""
+        raise ValueError(f"The description for {where} must be a text{hint}")
+    if "{folder}" in description:
+        raise ValueError(f'"{{folder}}" in the description for {where} was renamed to "{{simulation}}"')
+
+    parts = key.split("/")
+    if not for_datasets and len(parts) > 1:
+        raise ValueError(f'Pattern {where} must not contain "/" - simulations are top-level folder names')
+    if len(parts) > 2:
+        raise ValueError(
+            f'Pattern {where} has more than one "/" - only the folder directly above the file can be given, no paths'
+        )
+    if not all(parts):
+        raise ValueError(f"Pattern {where} has an empty folder or file name")
+
+    folder_pattern, name_pattern = parts if len(parts) == 2 else (None, parts[0])
+    if for_datasets and name_pattern.startswith(".") and "*" not in name_pattern:
+        name_pattern = "*" + name_pattern  # ".h5" is short for "*.h5"
+
+    return Pattern(
+        key=key,
+        description=description,
+        name=_wildcard_regex(name_pattern),
+        folder=_wildcard_regex(folder_pattern) if folder_pattern else None,
+        precision=len(name_pattern.replace("*", "")) + len((folder_pattern or "").replace("*", "")),
+    )
 
 
-def _contains_subsequence(tokens: list, sub: list) -> bool:
-    """True if `sub` occurs as a contiguous, ordered run inside `tokens`."""
-    n, m = len(tokens), len(sub)
-    if m == 0:
-        return False
-    return any(tokens[i:i + m] == sub for i in range(n - m + 1))
+def _wildcard_regex(pattern: str) -> re.Pattern:
+    """"*" = any characters (also none), everything else literally, case ignored."""
+    return re.compile(re.escape(pattern).replace(r"\*", ".*"), re.IGNORECASE | re.DOTALL)
 
 
-def _match_filename_keyword(filename_keywords: dict, file_name: str) -> str | None:
-    """
-    Splits file_name (without its extension) into tokens on "_"/"-" and
-    checks filename_keywords in the order given - the first keyword whose
-    own tokens (also split on "_"/"-") occur as a contiguous, ordered run
-    in the file name's tokens (case-insensitive) wins. Returns None if none
-    match.
+def _most_precise(patterns: list[Pattern], name: str, parent_folder: str | None = None) -> Pattern | None:
+    """The most precise matching pattern; on a tie the one listed first."""
+    best = None
+    for pattern in patterns:
+        if not pattern.name.fullmatch(name):
+            continue
+        if pattern.folder is not None and (parent_folder is None or not pattern.folder.fullmatch(parent_folder)):
+            continue
+        if best is None or pattern.precision > best.precision:
+            best = pattern
+    return best
 
-    A single-word keyword (e.g. "surface") matches if that one token
-    appears anywhere. A multi-word keyword (e.g. "volume_cell") matches
-    only where "volume" is immediately followed by "cell" - this lets
-    e.g. "..._volume_cell.h5" and "..._volume_vertex.h5" get different
-    descriptions, instead of both just matching "volume".
-    """
-    stem = file_name.rsplit(".", 1)[0]
-    tokens = [t.lower() for t in FILENAME_TOKEN_PATTERN.split(stem) if t]
 
-    for keyword, description in filename_keywords.items():
-        keyword_tokens = [t.lower() for t in FILENAME_TOKEN_PATTERN.split(keyword) if t]
-        if _contains_subsequence(tokens, keyword_tokens):
-            return description
-    return None
+def _apply_placeholders(text: str, simulation_name: str, parent_name: str) -> str:
+    return text.replace("{simulation}", simulation_name).replace("{parent}", parent_name)
 
 
 def get_simulation_description(descriptions: dict, folder_name: str) -> str:
-    """
-    Description for a top-level folder itself (e.g. "J1" as a simulation).
-    """
-    if folder_name in descriptions["folders"]:
-        return _apply_placeholder(descriptions["folders"][folder_name], folder_name)
-    return f"Description of {folder_name}"
+    """Description for a top-level folder itself (e.g. "J1" as a simulation)."""
+    match = _most_precise(descriptions["simulations"], folder_name)
+    if match is None:
+        logger.debug(f'simulation "{folder_name}": no pattern matches')
+        return f"Description of {folder_name}"
+    logger.debug(f'simulation "{folder_name}": pattern "{match.key}"')
+    return _apply_placeholders(match.description, folder_name, folder_name)
 
 
 def get_dataset_description(
     descriptions: dict,
     file_name: str,
-    folder_name: str | None,
-    top_level_name: str | None = None,
+    parent_folder: str | None,
+    simulation_name: str,
+    parent_name: str,
 ) -> str:
     """
-    Description for a file (dataset), checked in this order:
-    0. descriptions["extensions"][".ext"] IF marked "priority: true"
-       (overrides everything else on purpose)
-    1. descriptions["filename_keywords"]         (keyword token in the file name)
-    2. descriptions["folders"][folder_name]      (exact immediate parent folder;
-                                                  folder_name is None for files
-                                                  directly in the experiment
-                                                  folder, so 2. and 4. are skipped)
-    3. descriptions["extensions"][".ext"]        (file extension, non-priority)
-    4. descriptions["folders_fallback"][folder_name]
-    5. generic fallback: "Description of <file_name>"
+    Description for a file (dataset).
+    file_name        e.g. "run-fault.xdmf"
+    parent_folder    folder directly above the file (e.g. "output"); None for
+                     files directly in the experiment folder
+    simulation_name  value for "{simulation}"
+    parent_name      value for "{parent}"
     """
-    # e.g. ".par"; "" for a file without a dot (matches no "extensions" entry)
-    extension = Path(file_name).suffix.lower()
-
-    if extension in descriptions["extensions"]:
-        ext_desc, is_priority = _normalize_extension_entry(descriptions["extensions"][extension])
-        if is_priority:
-            return _apply_placeholder(ext_desc, top_level_name)
-
-    keyword_desc = _match_filename_keyword(descriptions["filename_keywords"], file_name)
-    if keyword_desc is not None:
-        return _apply_placeholder(keyword_desc, top_level_name)
-
-    if folder_name in descriptions["folders"]:
-        return _apply_placeholder(descriptions["folders"][folder_name], top_level_name)
-
-    if extension in descriptions["extensions"]:
-        ext_desc, _ = _normalize_extension_entry(descriptions["extensions"][extension])
-        return _apply_placeholder(ext_desc, top_level_name)
-
-    if folder_name in descriptions["folders_fallback"]:
-        return _apply_placeholder(descriptions["folders_fallback"][folder_name], top_level_name)
-
-    return f"Description of {file_name}"
+    match = _most_precise(descriptions["datasets"], file_name, parent_folder)
+    shown = f"{parent_folder}/{file_name}" if parent_folder else file_name
+    if match is None:
+        logger.debug(f'dataset "{shown}": no pattern matches')
+        return f"Description of {file_name}"
+    logger.debug(f'dataset "{shown}": pattern "{match.key}"')
+    return _apply_placeholders(match.description, simulation_name, parent_name)
