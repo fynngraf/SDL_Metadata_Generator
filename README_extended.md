@@ -43,8 +43,10 @@ For one experiment directory, the generator:
   older versions)
 - Packages: `pyyaml` 6.0 or newer
 
-Install it as the command `sdl_metadata_generator` (recommended), from
-inside the repository folder:
+Download (`git clone`), virtual environment and updates (`git pull`) are
+described in README.md under "Install" and "Update". Install it as the
+command `sdl_metadata_generator` (recommended), from inside the
+repository folder:
 
 ```bash
 pip install -e .
