@@ -4,7 +4,7 @@ Generates a metadata file for SDL from an experiment's data folder + its `README
 
 ## Install
 
-Requires Python 3.10+ and git. Once, in a terminal:
+Requires Python 3.10+ and git. Once, in a Linux/macOS terminal:
 
 ```bash
 git clone https://github.com/fynngraf/SDL_Metadata_Generator.git
@@ -13,6 +13,7 @@ python -m venv .venv
 source .venv/bin/activate       
 pip install -e .
 ```
+
 ## Update
 
 The clone does not update itself - run `git pull` in the repository
