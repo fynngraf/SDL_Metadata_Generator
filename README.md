@@ -4,14 +4,21 @@ Generates a metadata file for SDL from an experiment's data folder + its `README
 
 ## Install
 
-From inside the repository folder (Python 3.10+):
+Requires Python 3.10+ and git. Once, in a Linux/macOS terminal:
 
 ```bash
+git clone https://github.com/fynngraf/SDL_Metadata_Generator.git
+cd SDL_Metadata_Generator
+python -m venv .venv
+source .venv/bin/activate       
 pip install -e .
 ```
 
-This provides the command `sdl_metadata_generator`; `-e` keeps it linked
-to this folder, so a `git pull` takes effect immediately.
+## Update
+
+The clone does not update itself - run `git pull` in the repository
+folder before generating. No reinstall needed: `pip install -e .` keeps
+the command linked to this folder.
 
 ## Experiment README.md
 
