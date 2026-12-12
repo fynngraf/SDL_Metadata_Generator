@@ -11,8 +11,9 @@ The block below is machine-readable and is used by the SDL Metadata
 Generator to build the experiment's metadata.json. `name`, `description`,
 `author` and `version` are required; every other top-level key (e.g.
 `keywords`, `path`) is passed through into metadata.json as-is, except the
-optional sections `simulations`, `datasets` and `coverage` - remove any of
-them you don't need. Write `version` in quotes (`"1.10"`, not `1.10`) and
+sections `simulations`, `datasets`, `file_types` and `coverage`.
+`file_types` is required, the others are optional - remove any of them you
+don't need. Write `version` in quotes (`"1.10"`, not `1.10`) and
 do not use `authors` or `versions` as keys - the generator builds those
 itself. Put every pattern and description in quotes.
 
@@ -57,6 +58,20 @@ datasets:
   "*-fault.xdmf": "{simulation}: fault output"
   "*-receiver-*": "{simulation}: receiver output"
   "*-miniSeissol.csv": "{simulation}: technical output"
+
+file_types:
+  # Required: the SDL file type of each file, one of
+  #   input, output, product (shown as "Data product"), input_parameter
+  # Same patterns and rules as "datasets" (most precise pattern wins).
+  # Every file must get a type - otherwise the run stops and lists the
+  # files without one. "*" sets a default for all remaining files.
+  "*": "output"
+  ".sh": "input"
+  ".par": "input"
+  ".yaml": "input"
+  ".md": "input"
+  "seissol_param/*": "input"
+  ".csv": "product"
 
 coverage:
   # Optional spatial/temporal coverage. By default (no "target" given) it
