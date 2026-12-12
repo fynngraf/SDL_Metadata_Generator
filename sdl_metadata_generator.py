@@ -13,19 +13,14 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 from file_format_lookup import get_file_format, load_format_map, DEFAULT_MAP_FILE as DEFAULT_FORMAT_MAP_FILE
-from file_type_lookup import (
-    get_file_type,
-    load_type_map,
-    load_path_type_map,
-    DEFAULT_MAP_FILE as DEFAULT_TYPE_MAP_FILE,
-    DEFAULT_PATH_MAP_FILE as DEFAULT_TYPE_PATH_MAP_FILE,
-)
 from readme_description_lookup import (
     load_readme_yaml,
     extract_meta,
     extract_descriptions,
+    extract_file_types,
     get_simulation_description,
     get_dataset_description,
+    get_file_type,
 )
 from coverage_lookup import (
     extract_coverage,
@@ -252,17 +247,13 @@ def parse_args():
 # The steps of a run. main() at the end calls them one after the other.
 # ---------------------------------------------------------------------------
 
-# the three lookup tables of templates/, plus the extensions that were
-# missing from them during this run (reported once at the end)
+# the file format table of templates/, plus the extensions that were
+# missing from it during this run (reported once at the end)
 @dataclass
 class Tables:
     format_map: dict
-    type_map: dict
-    path_type_map: dict
     format_map_file: str
-    type_map_file: str
     unknown_formats: Counter = field(default_factory=Counter)
-    unknown_types: Counter = field(default_factory=Counter)
 
 
 # the README's optional coverage section, prepared for attaching it to datasets:
@@ -329,8 +320,8 @@ def check_paths(input_path: Path, output_file: Path, force: bool) -> None:
 
 # read the yaml block of the experiment's README.md - the single source of the
 # experiment's metadata (name, description, author, version, ...), of the
-# descriptions for folders and files, and of the optional coverage
-def read_readme(input_path: Path) -> tuple[dict, dict, dict | None]:
+# descriptions and file types of folders and files, and of the optional coverage
+def read_readme(input_path: Path) -> tuple[dict, dict, list, dict | None]:
     readme_path = input_path / "README.md"
     if not readme_path.exists():
         raise FileNotFoundError(f"No README.md found in {input_path} - a README with a yaml " f"block (name, description, author, version, ...) is required")
@@ -339,6 +330,7 @@ def read_readme(input_path: Path) -> tuple[dict, dict, dict | None]:
     readme_data = load_readme_yaml(str(readme_path))
     meta = extract_meta(readme_data)
     descriptions = extract_descriptions(readme_data)
+    file_types = extract_file_types(readme_data)
 
     required_fields = {"name", "description", "author", "version"}
     # None, "" and [] count as missing - but not 0 (e.g. version: 0)
@@ -351,7 +343,7 @@ def read_readme(input_path: Path) -> tuple[dict, dict, dict | None]:
     meta["version"] = normalize_version(meta["version"])
     logger.debug(f'metadata : {meta}')
 
-    return meta, descriptions, extract_coverage(readme_data)
+    return meta, descriptions, file_types, extract_coverage(readme_data)
 
 
 # check the README's coverage section and decide which form it is
@@ -368,19 +360,14 @@ def prepare_coverage(raw_coverage: dict | None) -> CoveragePlan:
     return plan
 
 
-# load the shared lookup tables once (stored centrally in templates_dir, like
-# authors.json). They are only read, never written - new extensions are added
-# to the JSON files by hand.
+# load the shared file format table once (stored centrally in templates_dir,
+# like authors.json). It is only read, never written - new extensions are
+# added to the JSON file by hand. The file type comes from the README.
 def load_tables(templates_dir: str) -> Tables:
     format_map_file = str(Path(templates_dir) / DEFAULT_FORMAT_MAP_FILE)
-    type_map_file = str(Path(templates_dir) / DEFAULT_TYPE_MAP_FILE)
-    type_path_map_file = str(Path(templates_dir) / DEFAULT_TYPE_PATH_MAP_FILE)
     return Tables(
         format_map=load_format_map(format_map_file),
-        type_map=load_type_map(type_map_file),                  # file_type by extension
-        path_type_map=load_path_type_map(type_path_map_file),   # file_type by path keyword, checked first
         format_map_file=format_map_file,
-        type_map_file=type_map_file,
     )
 
 
@@ -416,8 +403,12 @@ def collect_items(input_path: Path, output_file: Path) -> tuple[list[Path], list
 
 
 # one dataset entry per file - in a single pass over all files
-def build_datasets(files: list[Path], exp_id: str, descriptions: dict, tables: Tables, coverage: CoveragePlan) -> list[dict]:
+# (stops with an error listing every file that got no file type from the README)
+def build_datasets(
+    files: list[Path], exp_id: str, descriptions: dict, file_types: list, tables: Tables, coverage: CoveragePlan
+) -> list[dict]:
     datasets = []
+    without_file_type = []
     for relative_path in files:
         file_name = relative_path.name
         logger.debug(f"Generate dataset for: {file_name}")
@@ -434,14 +425,9 @@ def build_datasets(files: list[Path], exp_id: str, descriptions: dict, tables: T
         folder_name = relative_path.parent.name or None
 
         file_format = get_file_format(file_name, tables.format_map, tables.unknown_formats)
-        file_type = get_file_type(
-            file_name,
-            # folder path inside the experiment only, e.g. "J1/output"
-            item_path=relative_path.parent.as_posix(),
-            type_map=tables.type_map,
-            path_type_map=tables.path_type_map,
-            unknown_extensions=tables.unknown_types,
-        )
+        file_type = get_file_type(file_types, file_name, parent_folder=folder_name)
+        if file_type is None:
+            without_file_type.append(dataset_path)
         # "{simulation}" / "{parent}" in a description: files directly in the
         # experiment folder have neither, so the experiment folder's name is
         # used instead (otherwise the placeholder would stay as text)
@@ -456,6 +442,15 @@ def build_datasets(files: list[Path], exp_id: str, descriptions: dict, tables: T
         datasets.append(build_dataset(
             file_name, dataset_path, file_format, file_type, description, coverage.coverage_for(dataset_path)
         ))
+
+    if without_file_type:
+        shown = ", ".join(without_file_type[:10])
+        if len(without_file_type) > 10:
+            shown += f" ... and {len(without_file_type) - 10} more"
+        raise ValueError(
+            f'No file type for {len(without_file_type)} dataset(s) - add patterns under '
+            f'"file_types:" in README.md: {shown}'
+        )
     return datasets
 
 
@@ -484,7 +479,6 @@ def report_warnings(tables: Tables, coverage: CoveragePlan) -> None:
                 f"generated datasets and were not attached: {preview}"
             )
     report_unknown_extensions(tables.unknown_formats, tables.format_map_file, "file format = extension in capitals, UNKNOWN without extension")
-    report_unknown_extensions(tables.unknown_types, tables.type_map_file, "file type = output")
 
 
 def main():
@@ -493,7 +487,7 @@ def main():
     setup_logging(exp_id, args.debug)
     check_paths(input_path, output_file, args.force)
 
-    meta, descriptions, raw_coverage = read_readme(input_path)
+    meta, descriptions, file_types, raw_coverage = read_readme(input_path)
     coverage = prepare_coverage(raw_coverage)
 
     authors_db = load_authors(args.templates_dir)
@@ -506,7 +500,7 @@ def main():
     coverage.resolve_target([f.as_posix() for f in files])
 
     # datasets first: the simulations take their "datasetPaths" from them
-    datasets = build_datasets(files, exp_id, descriptions, tables, coverage)
+    datasets = build_datasets(files, exp_id, descriptions, file_types, tables, coverage)
     simulations = build_simulations(folders, datasets, descriptions)
 
     report_warnings(tables, coverage)

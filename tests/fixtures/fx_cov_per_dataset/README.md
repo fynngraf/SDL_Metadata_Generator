@@ -87,6 +87,19 @@ datasets:
   "*-miniSeissol.csv": "{simulation}: technical output"
 
 
+file_types:
+  # file type of each file - same patterns as "datasets"; one of:
+  # input, output, product (Data product), input_parameter
+  ".sh": "input"
+  ".par": "input"
+  ".yaml": "input"
+  ".md": "input"
+  ".err": "output"
+  ".out": "output"
+  ".xdmf": "output"
+  ".h5": "output"
+  ".csv": "product"
+
 coverage:
   "Phi03_scen4_32829263/32829263.Sumatra_Scen4_V-newSS_Phi03_normal.err":
     temporal: {start: 2004-12-26, end: 2004-12-26}

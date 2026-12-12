@@ -11,6 +11,14 @@ and of the descriptions of its simulations and datasets:
     datasets:
       "<file pattern>": "<description>"
       "<folder pattern>/<file pattern>": "<description>"
+    file_types:
+      "<file pattern>": "<input | output | product | input_parameter>"
+      "<folder pattern>/<file pattern>": "<...>"
+
+"file_types" is required and uses the same patterns and rule as
+"datasets". Every dataset must match a pattern there, otherwise the run
+stops and lists the datasets without a file type. "*" alone is allowed as
+a visible default for everything else.
 
 Patterns
 - "*" is the only wildcard (any characters, also none); everything else is
@@ -62,7 +70,7 @@ YAML_BLOCK_PATTERN = re.compile(r"```yaml\s*\n(.*?)```", re.DOTALL)
 # Keys with dedicated handling - excluded from extract_meta()'s generic
 # pass-through so they don't end up in metadata.json as raw fields.
 # "coverage" is handled by coverage_lookup.py.
-DESCRIPTION_KEYS = {"simulations", "datasets", "coverage"}
+DESCRIPTION_KEYS = {"simulations", "datasets", "file_types", "coverage"}
 
 # sections of older README versions, and how to convert them
 OLD_SECTIONS = {
@@ -74,12 +82,16 @@ OLD_SECTIONS = {
 
 QUOTE_HINT = 'patterns starting with "*" must be quoted, e.g. "*-fault.xdmf"'
 
+# the file types SDL accepts, exactly as they must appear in metadata.json
+# (shown in SDL as Input, Output, Data product, Input parameter)
+FILE_TYPES = ("input", "output", "product", "input_parameter")
+
 
 @dataclass(frozen=True)
 class Pattern:
     """One compiled "pattern": "description" entry of "simulations"/"datasets"."""
     key: str                    # as written in the README, for the log
-    description: str
+    description: str            # the description, or the file type in "file_types"
     name: re.Pattern            # file name (datasets) or folder name (simulations)
     folder: re.Pattern | None   # folder directly above the file, if given
     precision: int              # fixed characters - the most precise match wins
@@ -159,20 +171,43 @@ def extract_descriptions(data: dict) -> dict:
     }
 
 
-def _compile_section(data: dict, section: str, for_datasets: bool) -> list[Pattern]:
-    entries = data.get(section) or {}
-    if not isinstance(entries, dict):
-        raise ValueError(f'"{section}:" must contain "pattern": "description" entries')
-    return [_compile_pattern(section, str(key).strip(), text, for_datasets) for key, text in entries.items()]
+def extract_file_types(data: dict) -> list[Pattern]:
+    """
+    Checks the "file_types" section and compiles its patterns once per run.
+    It is required: there is no file type table and no default in the code,
+    every dataset must get its file type from the README.
+    """
+    if data.get("file_types") is None:
+        raise ValueError(
+            'README.md has no "file_types:" section - every dataset needs a file type '
+            "from the README (see README_extended.md)"
+        )
+    return _compile_section(data, "file_types", for_datasets=True, check_value=_check_file_type)
 
 
-def _compile_pattern(section: str, key: str, description, for_datasets: bool) -> Pattern:
-    where = f'"{key}" in "{section}:"'
+def _check_description(where: str, description) -> None:
     if not isinstance(description, str):
         hint = ' - "priority" no longer exists, the most precise pattern wins' if isinstance(description, dict) else ""
         raise ValueError(f"The description for {where} must be a text{hint}")
     if "{folder}" in description:
         raise ValueError(f'"{{folder}}" in the description for {where} was renamed to "{{simulation}}"')
+
+
+def _check_file_type(where: str, file_type) -> None:
+    if file_type not in FILE_TYPES:
+        raise ValueError(f'File type "{file_type}" for {where} is not allowed - use one of: {", ".join(FILE_TYPES)}')
+
+
+def _compile_section(data: dict, section: str, for_datasets: bool, check_value=_check_description) -> list[Pattern]:
+    entries = data.get(section) or {}
+    if not isinstance(entries, dict):
+        raise ValueError(f'"{section}:" must contain "pattern": "value" entries')
+    return [_compile_pattern(section, str(key).strip(), value, for_datasets, check_value) for key, value in entries.items()]
+
+
+def _compile_pattern(section: str, key: str, value, for_datasets: bool, check_value) -> Pattern:
+    where = f'"{key}" in "{section}:"'
+    check_value(where, value)
 
     parts = key.split("/")
     if not for_datasets and len(parts) > 1:
@@ -190,7 +225,7 @@ def _compile_pattern(section: str, key: str, description, for_datasets: bool) ->
 
     return Pattern(
         key=key,
-        description=description,
+        description=value,
         name=_wildcard_regex(name_pattern),
         folder=_wildcard_regex(folder_pattern) if folder_pattern else None,
         precision=len(name_pattern.replace("*", "")) + len((folder_pattern or "").replace("*", "")),
@@ -251,3 +286,18 @@ def get_dataset_description(
         return f"Description of {file_name}"
     logger.debug(f'dataset "{shown}": pattern "{match.key}"')
     return _apply_placeholders(match.description, simulation_name, parent_name)
+
+
+def get_file_type(file_types: list[Pattern], file_name: str, parent_folder: str | None) -> str | None:
+    """
+    File type for a file from the README's "file_types" section (same
+    patterns and rule as "datasets"); None if no pattern matches - the
+    caller collects those and stops the run.
+    """
+    match = _most_precise(file_types, file_name, parent_folder)
+    shown = f"{parent_folder}/{file_name}" if parent_folder else file_name
+    if match is None:
+        logger.debug(f'file type for "{shown}": no pattern matches')
+        return None
+    logger.debug(f'file type for "{shown}": pattern "{match.key}" -> {match.description}')
+    return match.description
