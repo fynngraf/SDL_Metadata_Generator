@@ -8,7 +8,9 @@ import pytest
 
 from readme_description_lookup import (
     extract_descriptions,
+    extract_file_types,
     get_dataset_description,
+    get_file_type,
     get_simulation_description,
     load_readme_yaml,
 )
@@ -125,3 +127,42 @@ def test_unquoted_star_pattern_gives_one_line_hint(tmp_path):
     assert "line 6" in message
     assert "must be quoted" in message
     assert "\n" not in message
+
+
+# --- file types ("file_types:" section) -------------------------------------
+
+def file_type(file_types, file_name, parent_folder=None):
+    return get_file_type(extract_file_types({"file_types": file_types}), file_name, parent_folder)
+
+
+def test_file_type_folder_rule_and_more_precise_pattern():
+    file_types = {".csv": "product", "input/*": "input", "input/*.csv": "product", "*": "output"}
+    assert file_type(file_types, "parameters.par", "input") == "input"
+    assert file_type(file_types, "stations.csv", "input") == "product"
+    assert file_type(file_types, "energy.csv", "output") == "product"
+    assert file_type(file_types, "fault.h5", "output") == "output"
+
+
+def test_file_type_folder_rule_only_for_the_folder_directly_above():
+    # like "datasets:": "input/*" does not reach into input/stations/
+    assert file_type({"input/*": "input"}, "a.csv", "stations") is None
+
+
+def test_file_type_without_match_is_none():
+    assert file_type({".h5": "output"}, "a.zip", "o") is None
+
+
+def test_all_four_sdl_file_types_are_accepted():
+    for value in ["input", "output", "product", "input_parameter"]:
+        assert file_type({"*": value}, "a.x") == value
+
+
+@pytest.mark.parametrize("value", ["data_product", "Output", "Data product", "", ["output"]])
+def test_invalid_file_type_stops_with_the_allowed_values(value):
+    with pytest.raises(ValueError, match="use one of: input, output, product, input_parameter"):
+        extract_file_types({"file_types": {".h5": value}})
+
+
+def test_missing_file_types_section_stops_with_a_hint():
+    with pytest.raises(ValueError, match='no "file_types:" section'):
+        extract_file_types({"datasets": {".h5": "x"}})

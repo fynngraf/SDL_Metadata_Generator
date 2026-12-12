@@ -87,6 +87,19 @@ datasets:
   "*-miniSeissol.csv": "{simulation}: technical output"
 
 
+file_types:
+  # file type of each file - same patterns as "datasets"; one of:
+  # input, output, product (Data product), input_parameter
+  ".sh": "input"
+  ".par": "input"
+  ".yaml": "input"
+  ".md": "input"
+  ".err": "output"
+  ".out": "output"
+  ".xdmf": "output"
+  ".h5": "output"
+  ".csv": "product"
+
 coverage:
   # Optional spatial/temporal coverage. By default (no "target" given) it
   # is attached to every generated dataset entry ("all"); give an explicit

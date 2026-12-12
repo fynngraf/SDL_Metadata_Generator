@@ -95,6 +95,7 @@ def test_hidden_files_and_unknown_extensions(experiment, tmp_path):
     (experiment / ".git" / "hooks").mkdir(parents=True)
     for name in [".git/config", ".DS_Store", "desktop.ini", "Makefile", "a.zip", "b.zip"]:
         (experiment / name).touch()
+    replace_readme_line(experiment / "README.md", "file_types:", 'file_types:\n  "Makefile": "output"\n  ".zip": "output"')
     result = run_generator("--path", experiment, "--output_dir", tmp_path / "out")
     assert result.returncode == 0, result.stderr
     assert "Skipped hidden/system files and folders: .DS_Store, .git, desktop.ini" in result.stderr
@@ -131,6 +132,7 @@ def test_tables_are_not_changed_by_a_run(experiment, tmp_path):
     tables = sorted((REPO_ROOT / "templates").glob("*.json"))
     before = {t.name: t.read_bytes() for t in tables}
     (experiment / "new.weird").touch()
+    replace_readme_line(experiment / "README.md", "file_types:", 'file_types:\n  ".weird": "output"')
     assert run_generator("--path", experiment, "--output_dir", tmp_path / "out").returncode == 0
     assert {t.name: t.read_bytes() for t in tables} == before
 
@@ -188,4 +190,15 @@ def test_old_readme_sections_stop_the_run(experiment, tmp_path):
     result = run_generator("--path", experiment, "--output_dir", tmp_path / "out")
     assert result.returncode == 1
     assert 'ERROR: README uses description sections that no longer exist: "extensions:"' in result.stderr
+    assert not (tmp_path / "out" / "exp_metadata.json").exists()
+
+
+def test_files_without_file_type_stop_the_run_and_are_listed(experiment, tmp_path):
+    for name in ["Makefile", "a.zip", "Phi03_scen4_32829263/notes.txt"]:
+        (experiment / name).touch()
+    result = run_generator("--path", experiment, "--output_dir", tmp_path / "out")
+    assert result.returncode == 1
+    assert 'ERROR: No file type for 3 dataset(s) - add patterns under "file_types:" in README.md:' in result.stderr
+    for path in ["Makefile", "a.zip", "Phi03_scen4_32829263/notes.txt"]:
+        assert path in result.stderr
     assert not (tmp_path / "out" / "exp_metadata.json").exists()

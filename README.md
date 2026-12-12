@@ -37,10 +37,17 @@ simulations:
 datasets:
   ".par": "{simulation}: SeisSol parameter file"
   "*-fault.xdmf": "{simulation}: fault output"
+
+file_types:
+  "*": "output"
+  ".sh": "input"
+  ".par": "input"
+  "input/*": "input"
 ```
 
 - `name`, `description`, `author`, `version` are required.
 - `simulations`/`datasets` are optional: patterns with `*`, the most precise one wins; `{simulation}` = top-level folder, `{parent}` = folder directly above the file. Put every pattern in quotes. Older READMEs (`folders`, `extensions`, ...) stop with a hint how to convert them — see `README_extended.md`.
+- `file_types` is **required**: same patterns as `datasets`, value is one of `input`, `output`, `product` (Data product), `input_parameter`. If a file gets no type, the run stops and lists those files. `"*"` sets a default for all files.
 - Optional `coverage:` section sets spatial/temporal coverage, by default on every dataset (`target: all`) — see `README_extended.md`.
 - Only a file named exactly `README.md` is read (no `README` / `README.txt`).
 
@@ -62,12 +69,13 @@ Without installing: `python <path to>/sdl_metadata_generator.py --path=...`.
 
 Output is written to `metadata/<output filename>` next to the script (or
 `--output_dir`). If it already exists, the script stops — add `--force`
-to overwrite it. The script never asks questions; unknown file extensions
-get fallback values and are listed in a warning at the end.
+to overwrite it. The script never asks questions; extensions missing from
+`templates/file_format_map.json` get a fallback file format and are listed
+in a warning at the end.
 
 ## Use the result in SDL
 
 - **New experiment:** SDL → Create → Experiment Bulk → select the generated metadata file → then upload data via Upload.
 - **Update existing:** re-run the generator → re-import via Edit Bulk.
 
-Full details (README format, authors, descriptions, coverage, `--debug`, admin options): see `README_extended.md`.
+Full details (README format, authors, descriptions, file types, coverage, `--debug`, admin options): see `README_extended.md`.

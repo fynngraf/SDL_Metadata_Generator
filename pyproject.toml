@@ -29,7 +29,6 @@ sdl_metadata_generator = "sdl_metadata_generator:cli"
 py-modules = [
     "sdl_metadata_generator",
     "file_format_lookup",
-    "file_type_lookup",
     "readme_description_lookup",
     "coverage_lookup",
 ]

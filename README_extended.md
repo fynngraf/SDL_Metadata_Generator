@@ -22,14 +22,14 @@ For one experiment directory, the generator:
 3. Walks the experiment directory recursively:
    - Top-level folders become **simulation** entries.
    - Every file becomes a **dataset** entry.
-4. Looks up `file_format` (e.g. `YAML`, `TXT`, ...) and `file_type`
-   (input / output / product / input_parameter) for each file via
-   `templates/file_format_map.json`, `templates/file_type_map.json` and
-   `templates/file_type_path_map.json`.
+4. Looks up `file_format` (e.g. `YAML`, `TXT`, ...) for each file via
+   `templates/file_format_map.json`.
 5. Assigns descriptions to simulations/datasets from the `simulations`
    and `datasets` sections of the same YAML block (patterns; the most
    precise one wins); falls back to a generic description if no pattern
-   matches.
+   matches. Assigns the `file_type` (input / output / product /
+   input_parameter) from the required `file_types` section with the same
+   patterns; stops if a file gets no type (see "File types" below).
 6. Attaches the optional spatial/temporal `coverage` from the same YAML
    block to the datasets (see "Coverage" below).
 7. Builds the complete metadata as one Python dictionary and writes it
@@ -68,14 +68,11 @@ requirements.txt               # dependencies (alternative to pyproject.toml)
 requirements-dev.txt           # dependencies + test tools
 sdl_metadata_generator.py      # entry point; builds and writes the metadata
 file_format_lookup.py          # file extension -> file format
-file_type_lookup.py            # extension / path keyword -> file type
-readme_description_lookup.py   # reads the README's yaml block, resolves descriptions
+readme_description_lookup.py   # reads the README's yaml block, resolves descriptions and file types
 coverage_lookup.py             # validates and converts the optional coverage section
 templates/
   authors.json                 # shared author database (author ID -> name/identifiers)
   file_format_map.json         # file extension -> file format
-  file_type_map.json           # file extension -> file type
-  file_type_path_map.json      # path keyword -> file type (checked before extension)
   example_README.md            # ready-to-copy README template for a new experiment
 tests/
   check_golden.py              # compares the output against the reference outputs
@@ -121,6 +118,11 @@ datasets:
   ".par": "{simulation}: SeisSol main parameter file"
   "*-fault.xdmf": "{simulation}: fault output"
   "Mesh/*": "Mesh-related output"
+
+file_types:
+  "*": "output"
+  ".par": "input"
+  "Mesh/*": "input"
 ```
 
 - `name`, `description`, `author`, `version` are **required** — the
@@ -137,6 +139,7 @@ datasets:
   contains them.
 - `simulations` and `datasets` are optional; see "Descriptions" below for
   how they're matched.
+- `file_types` is **required**; see "File types" below.
 - `coverage` is optional; see "Coverage" below.
 
 ## Authors
@@ -258,6 +261,16 @@ stops the run with a one-line error that says how to convert it:
 | other `folders:` / `folders_fallback:`    | `datasets:` as `"<folder>/*"`                                         |
 | `filename_keywords:`                      | patterns in `datasets:`, e.g. `surface_cell` → `"*-surface_cell.h5"`  |
 | `{folder}`                                | `{simulation}` (same meaning)                                         |
+| file types from `file_type_map.json` / `file_type_path_map.json` | required `file_types:` section (see "File types") |
+
+A README without `file_types:` stops with `README.md has no
+"file_types:" section ...`. For comparison, the old tables gave, in this
+order: `.csv` → `product`; then a folder (at any depth) whose name
+contains a word starting with `input` → `input`, with `output` /
+`receiver` / `fault` → `output`; then `.sh`, `.par`, `.yaml`, `.md`,
+`.txt` → `input`; everything else → `output`. Write the rules you need as
+patterns, e.g. `"*": "output"`, `".par": "input"`, `"input/*": "input"` —
+note that a folder pattern only checks the folder directly above the file.
 
 Then run once with `--debug` and check in the log that every file got
 the intended pattern — a folder pattern may now win over an extension
@@ -317,83 +330,84 @@ coverage:
 - A dataset path in form 2 that matches no dataset only logs a warning;
   that entry is then not attached anywhere.
 
-## File format / file type lookup
+## File types
 
-`file_format` and `file_type` are not hard-coded in the script: they are
-looked up per file in three shared JSON mapping tables in `templates/`
-(`--templates_dir`). The "extension" is the part of the file name after
+`file_types` sets the `file_type` of every dataset. It is **required**,
+and every file must get a type: there is no table and no default in the
+script. It uses exactly the same patterns as `datasets` (see
+"Descriptions"): file name with `*`, optionally the folder directly above
+(`input/*`), the most precise pattern wins, on a tie the one listed first.
+
+```yaml
+file_types:
+  "*": "output"             # default for every file no other pattern matches
+  ".sh": "input"
+  ".par": "input"
+  ".csv": "product"
+  "input/*": "input"        # everything directly in a folder "input" ...
+  "input/*.csv": "product"  # ... except its csv files (9 vs 5 characters)
+```
+
+The value must be one of the four values SDL accepts (checked by import
+tests on 28.11.2026), written exactly like this:
+
+| Value in README / metadata | Shown in SDL as   |
+|----------------------------|-------------------|
+| `input`                    | Input             |
+| `output`                   | Output            |
+| `product`                  | Data product      |
+| `input_parameter`          | Input parameter   |
+
+Note: the data product type is `product` — SDL **rejects**
+`data_product`. Any other value (also `Output`, `Data product`) stops the
+run with `File type "..." for "..." in "file_types:" is not allowed - use
+one of: input, output, product, input_parameter`. Placeholders such as
+`{simulation}` have no meaning here.
+
+**Files without a type:** if no pattern matches a file, the run stops
+before anything is written and lists those files (at most 10, then the
+number of the rest):
+
+```
+ERROR: No file type for 2 dataset(s) - add patterns under "file_types:" in README.md: Makefile, run1/a.zip
+```
+
+Add patterns for them — or `"*"` as a default — and run again. With
+`--debug`, the log shows for every file which pattern decided its type.
+
+## File format lookup
+
+`file_format` is not hard-coded in the script: it is looked up per file
+in the shared table `templates/file_format_map.json` (`--templates_dir`),
+e.g. `"h5": "HDF5"`. The "extension" is the part of the file name after
 the last dot, lowercased (`u1.bin` → `bin`, `mesh.puml.h5` → `h5`,
 `a.tar.gz` → `gz`). A file without a dot (`Makefile`, `job_32829263`)
-has **no** extension; it gets the file format `UNKNOWN` and the file type
-`output`.
-
-| Table                     | Maps                     | Example              |
-|---------------------------|--------------------------|----------------------|
-| `file_format_map.json`    | extension → file format  | `"h5": "HDF5"`       |
-| `file_type_map.json`      | extension → file type    | `"bin": "output"`    |
-| `file_type_path_map.json` | path keyword → file type | `"output": "output"` |
-
-**`file_format`** comes from `file_format_map.json` only.
-
-**`file_type`** must be one of the four values SDL accepts (checked by
-import tests on 28.11.2026):
-
-| Value in the tables / metadata | Shown in SDL as   |
-|--------------------------------|-------------------|
-| `input`                        | Input             |
-| `output`                       | Output            |
-| `product`                      | Data product      |
-| `input_parameter`              | Input parameter   |
-
-Note: the data product type is `product` — SDL **rejects** `data_product`.
-
-It is resolved in this order:
-
-1. `file_type_map.json`, **if** the extension is written in the long form
-   with `override_path` — it then wins over any path keyword:
-   ```json
-   {
-       "csv": {"type": "product", "override_path": true}
-   }
-   ```
-2. `file_type_path_map.json`: a keyword matches if a folder name
-   **inside the experiment** (between `--path` and the file) contains a
-   word that **starts with** the keyword. Folder names are split into
-   words at `/`, `_`, `-`, `.` and spaces; case is ignored; the file name
-   itself is not checked. Examples for the keyword `output`:
-   `output`, `outputs`, `output_scen4`, `normal_output` match;
-   `logoutput` does not (no word starts with `output`). The keyword
-   `fault` therefore no longer matches a folder like `default_setup`. Folders **above** the experiment (the
-   `--path` prefix, e.g. `$SCRATCH/output_tests/...`) are never checked.
-   If several keywords match, the first one in the JSON wins — avoid
-   overlapping keywords.
-3. `file_type_map.json`, short form (`"par": "input"`).
+has **no** extension; it gets the file format `UNKNOWN`.
 
 ### Unknown extensions
 
 The script never stops to ask questions, so it also runs in batch jobs
-(e.g. SLURM) without a terminal. The three tables are only **read**,
-never changed by the script.
+(e.g. SLURM) without a terminal. The table is only **read**, never
+changed by the script.
 
-If an extension is missing from `file_format_map.json` or
-`file_type_map.json`, a fallback is used — the extension in capital
-letters for `file_format` (`zip` → `ZIP`; `UNKNOWN` for files without
-an extension), `output` for `file_type` — and **one** warning per table
-at the end of the run lists all such extensions with the number of files
-(files without an extension appear as `(no extension)`):
+If an extension is missing from `file_format_map.json`, a fallback is
+used — the extension in capital letters (`zip` → `ZIP`; `UNKNOWN` for
+files without an extension) — and **one** warning at the end of the run
+lists all such extensions with the number of files (files without an
+extension appear as `(no extension)`):
 
 ```
 WARNING: Extension(s) not in .../templates/file_format_map.json: .nc (1 file), .zip (3 files) - used fallback (file format = extension in capitals, UNKNOWN without extension). Add them to the table by hand to set the right value.
 ```
 
-To set proper values, add the extensions to the JSON files by hand,
+To set proper values, add the extensions to the JSON file by hand,
 commit the change and run the script again.
 
 ### Missing tables
 
-`authors.json` and the three JSON tables must exist in `templates/` (or
+`authors.json` and `file_format_map.json` must exist in `templates/` (or
 `--templates_dir`). If one is missing, the script stops with an error
-(`File type table not found: ...`, `Authors table not found: ...`)
+(`File format table not found: ...`, `Authors table not found: ...`)
 instead of creating a replacement.
 
 ## Running the script
@@ -439,8 +453,7 @@ The script uses Python's `logging` module instead of plain `print()`.
   on the console — the normal status output.
 - **With `--debug`**:
   - `DEBUG`-level messages are shown too (per-file/per-simulation detail,
-    which rule decided a `file_type`, which pattern decided a
-    description, etc.).
+    which pattern decided a `file_type` and a description, etc.).
   - The same log output is additionally written to
     `logs/<exp_id>_run.log` (UTF-8, overwritten on every run — no
     history is kept across runs).
@@ -474,7 +487,8 @@ writes the result to `metadata/sdl_exp_309_metadata.json`, and (because of
 ## Things to watch out for
 
 - **Errors are shown as one line.** A problem caused by the input — a
-  missing README or table, an unknown author ID, invalid coverage, an
+  missing README or table, an unknown author ID, invalid coverage, a
+  file without a file type, an
   existing output file without `--force` — stops the run with
   `ERROR: <what is wrong>` and exit code 1, without a Python traceback.
   Add `--debug` to see the full traceback as well. Any other error (a
@@ -493,12 +507,14 @@ writes the result to `metadata/sdl_exp_309_metadata.json`, and (because of
 - **An error never destroys an existing output file.** The metadata is
   first written to `<output file>.tmp` and only then replaces the real
   file, so a failed run leaves the previous output untouched.
-- **File classification is extension/path-based**, driven entirely by the
-  shared JSON maps in `templates/`. Add new extensions/paths there rather
-  than editing `sdl_metadata_generator.py`.
-- **Unknown file extensions get fallback values** and are listed in a
-  warning at the end of the run — check the warnings after each run (see
-  "Unknown extensions" above).
+- **Every file needs a file type from the README.** The run stops and
+  lists the files no `file_types` pattern matches (see "File types").
+- **The file format is extension-based**, driven by
+  `templates/file_format_map.json`. Add new extensions there rather than
+  editing `sdl_metadata_generator.py`.
+- **Unknown file extensions get a fallback file format** and are listed
+  in a warning at the end of the run — check the warnings after each run
+  (see "Unknown extensions" above).
 - **Hidden and system files are skipped.** Every file or folder whose
   name starts with `.` (e.g. `.git/`, `.DS_Store`, `.idea/`) — including
   everything inside such a folder — and the system files `desktop.ini`,
@@ -534,15 +550,16 @@ the command.)
   output (the same check as `check_golden.py`, see below).
 - `tests/test_authors_version.py`, `tests/test_file_classification.py`,
   `tests/test_coverage.py` — single functions (author IDs, version, file
-  type/format, hidden files, coverage input).
-- `tests/test_descriptions.py` — description patterns (`simulations` /
-  `datasets`, most precise pattern wins, placeholders, errors for old
-  README sections).
+  format, hidden files, coverage input).
+- `tests/test_descriptions.py` — description and file type patterns
+  (`simulations` / `datasets` / `file_types`, most precise pattern wins,
+  placeholders, allowed file types, errors for old README sections).
 - `tests/test_structure.py` — the single steps of a run (collecting
   files and folders, building simulations, preparing coverage).
 - `tests/test_command_line.py` — the generator run as a command, like a
   user or a SLURM job would run it (another working directory, no
-  terminal, `--force`, special characters, unknown extensions, ...).
+  terminal, `--force`, special characters, unknown extensions, files
+  without a file type, ...).
 
 Run them after every change; all must pass before a change is merged.
 

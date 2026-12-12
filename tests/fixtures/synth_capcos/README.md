@@ -46,4 +46,18 @@ datasets:
 
   # exact file name
   "README.md": "Overview of the experiment"
+
+file_types:
+  # one of: input, output, product (Data product), input_parameter
+  # "*" = default for every file no more precise pattern matches
+  "*": "output"
+  ".sh": "input"
+  ".par": "input"
+  ".yaml": "input"
+  ".md": "input"
+  ".csv": "product"
+  # whole folder: everything in input/ is input ...
+  "input/*": "input"
+  # ... except the csv files there (more precise: 9 vs 5 characters)
+  "input/*.csv": "product"
 ```
